@@ -8,6 +8,8 @@ set -e
 #
 set -x
 
+export RUSTDOCFLAGS="-D warnings"
+
 # only works on nightly because of features like doc_cfg and external_doc
 #
 cargo +nightly doc  --all-features --no-deps
