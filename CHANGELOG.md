@@ -11,10 +11,38 @@
 
 ### Changed
 
+  - **BREAKING CHANGE**: `Observable::observe` is no longer async, it returns
+    `Result<Events<Event>, Self::Error>`. Remove the `.await` when calling it, and the boxing of the
+    future in your implementations. `SharedPharos::observe_shared` is no longer async either.
+    `ObservableLocal` and the `Observe` and `ObserveLocal` future types are removed, they only existed
+    because the future returned by `observe` had to be `Send` or not.
+
+    Version 0.5.0 made `observe` async for `SharedPharos`: it kept `Pharos` behind one async mutex,
+    because notifying holds the lock while it waits for room in bounded channels, and a lock held while
+    waiting can't block the thread on wasm. Observing had to lock that same mutex, so it had to be async
+    too. As a consequence, observing also had to wait as long as any bounded observer was full.
+
+    `SharedPharos` now uses two locks. An async one only puts notify calls in line, so they still wait for
+    each other and back pressure works as before. `Pharos` itself is behind a second lock that is only
+    held for operations that never wait, so observing doesn't need to be async anymore, and it no longer
+    waits for full observers. That lock spins instead of blocking the thread, as the main thread of a
+    browser is not allowed to block with multi-threaded wasm.
+
+    It also fixes a pitfall: `observe` used to do nothing until awaited, so events sent in between were
+    missed.
+
+    The trade-offs:
+    - An implementation of `Observable` can no longer wait (eg. for IO) before it accepts an observer.
+      No implementation we know of did, they all forward to `Pharos` or `SharedPharos`.
+    - Filters, and `Clone` and `Drop` of events, run while `SharedPharos` holds its lock. They must not
+      call `observe_shared` on the same `SharedPharos`, it would spin forever.
+    - If one of those panics, `SharedPharos` keeps working. The event will only have reached some of the
+      observers.
+
   - BREAKING: `Channel` is now `#[non_exhaustive]` instead of having a `__NonExhaustive__` variant.
     Passing that variant to `observe` panicked.
-  - The types and traits no longer require `Event: Clone + 'static + Send`. Only the methods that need it
-    do: sending requires `Clone`, `Observable` for `Pharos` and `SharedPharos` requires `Send`.
+  - The types and traits no longer require `Event: Clone + 'static + Send`. Only sending requires
+    `Clone`.
   - Closing a `Pharos` now drops all observers, which frees their filters and the storage. They still
     receive the events in their channel before their stream ends, like before.
   - Sending gives the event itself to the last observer instead of a clone.

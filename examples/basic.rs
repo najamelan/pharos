@@ -57,7 +57,7 @@ impl Observable<GoddessEvent> for Goddess
 	type Error = PharErr;
 
 
-	fn observe( &mut self, options: ObserveConfig<GoddessEvent> ) -> Observe<'_, GoddessEvent, Self::Error>
+	fn observe( &mut self, options: ObserveConfig<GoddessEvent> ) -> Result< Events<GoddessEvent>, Self::Error >
 	{
 		self.pharos.observe( options )
 	}
@@ -75,7 +75,7 @@ async fn main()
 	// - channel type (bounded/unbounded)
 	// - a predicate to filter events
 	//
-	let mut events = isis.observe( Channel::Bounded(3).into() ).await.expect( "observe" );
+	let mut events = isis.observe( Channel::Bounded(3).into() ).expect( "observe" );
 
 	// trigger an event
 	//

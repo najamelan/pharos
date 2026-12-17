@@ -152,7 +152,7 @@ impl Observable<GoddessEvent> for Goddess
 {
    type Error = PharErr;
 
-   fn observe( &mut self, options: ObserveConfig<GoddessEvent>) -> Observe< '_, GoddessEvent, Self::Error >
+   fn observe( &mut self, options: ObserveConfig<GoddessEvent>) -> Result< Events<GoddessEvent>, Self::Error >
    {
       self.pharos.observe( options )
    }
@@ -169,7 +169,7 @@ async fn main()
   // - channel type (bounded/unbounded)
   // - a predicate to filter events
   //
-  let mut events = isis.observe( Channel::Bounded( 3 ).into() ).await.expect( "observe" );
+  let mut events = isis.observe( Channel::Bounded( 3 ).into() ).expect( "observe" );
 
   // trigger an event
   //
@@ -213,7 +213,7 @@ impl Observable<NetworkEvent> for Connection
 {
    type Error = PharErr;
 
-   fn observe( &mut self, options: ObserveConfig<NetworkEvent>) -> Observe< '_, NetworkEvent, Self::Error >
+   fn observe( &mut self, options: ObserveConfig<NetworkEvent>) -> Result< Events<NetworkEvent>, Self::Error >
    {
        self.pharos.observe( options )
    }
@@ -237,7 +237,7 @@ async fn main()
    // By creating the config object through into, other options will be defaults, notably here
    // this will use unbounded channels.
    //
-   let observer = conn.observe( filter.into() ).await.expect( "observe" );
+   let observer = conn.observe( filter.into() ).expect( "observe" );
 
    // Combine both options.
    //
@@ -246,7 +246,7 @@ async fn main()
 
    // Get everything but close events over a bounded channel with queue size 5.
    //
-   let bounded_observer = conn.observe( opts ).await.expect( "observe" );
+   let bounded_observer = conn.observe( opts ).expect( "observe" );
 }
 ```
 

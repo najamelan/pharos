@@ -1,4 +1,4 @@
-use crate::{ import::*, events::Sender, Channel, ErrorKind, Events, Observable, Observe, ObserveConfig, PharErr };
+use crate::{ import::*, events::Sender, Channel, ErrorKind, Events, Observable, ObserveConfig, PharErr };
 
 
 /// The Pharos lighthouse. When you implement [Observable] on your type, you can forward
@@ -117,14 +117,14 @@ impl<Event> Default for Pharos<Event>
 
 
 
-impl<Event> Observable<Event> for Pharos<Event> where Event: Send
+impl<Event> Observable<Event> for Pharos<Event>
 {
 	type Error = PharErr;
 
 
 	/// Will re-use slots from disconnected observers to avoid growing too much.
 	//
-	fn observe( &mut self, options: ObserveConfig<Event> ) -> Observe<'_, Event, Self::Error> { async move
+	fn observe( &mut self, options: ObserveConfig<Event> ) -> Result< Events<Event>, PharErr >
 	{
 		if self.closed
 		{
@@ -155,8 +155,7 @@ impl<Event> Observable<Event> for Pharos<Event> where Event: Send
 
 
 		Ok( events )
-
-	}.boxed() }
+	}
 }
 
 
@@ -312,8 +311,11 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone
 
 		// Dropping a sender closes the channel, like poll_close on it does.
 		//
-		this.observers.clear();
+		// free_slots first: dropping observers drops their filters, which runs user code.
+		// If that panics, free_slots must not point into the cleared vector.
+		//
 		this.free_slots.clear();
+		this.observers.clear();
 
 		Ok(()).into()
 	}
@@ -389,13 +391,13 @@ mod tests
 		assert_eq!( ph.num_observers() , 0 );
 		assert_eq!( ph.free_slots.len(), 0 );
 
-		let mut a = ph.observe( ObserveConfig::default() ).await.expect( "observe" );
+		let mut a = ph.observe( ObserveConfig::default() ).expect( "observe" );
 
 		assert_eq!( ph.storage_len()   , 1 );
 		assert_eq!( ph.num_observers() , 1 );
 		assert_eq!( ph.free_slots.len(), 0 );
 
-		let b = ph.observe( ObserveConfig::default() ).await.expect( "observe" );
+		let b = ph.observe( ObserveConfig::default() ).expect( "observe" );
 
 		assert_eq!( ph.storage_len()   , 2 );
 		assert_eq!( ph.num_observers() , 2 );
@@ -423,9 +425,9 @@ mod tests
 	async fn reuse()
 	{
 		let mut ph = Pharos::<bool>::default();
-		let     _a = ph.observe( ObserveConfig::default() ).await;
-		let     b  = ph.observe( ObserveConfig::default() ).await;
-		let     _c = ph.observe( ObserveConfig::default() ).await;
+		let     _a = ph.observe( ObserveConfig::default() );
+		let     b  = ph.observe( ObserveConfig::default() );
+		let     _c = ph.observe( ObserveConfig::default() );
 
 		assert_eq!( ph.storage_len()  , 3 );
 		assert_eq!( ph.num_observers(), 3 );
@@ -441,13 +443,13 @@ mod tests
 
 		assert_eq!( &ph.free_slots, &[1] );
 
-		let _d = ph.observe( ObserveConfig::default() ).await;
+		let _d = ph.observe( ObserveConfig::default() );
 
 		assert_eq!( ph.storage_len()   , 3 );
 		assert_eq!( ph.num_observers() , 3 );
 		assert_eq!( ph.free_slots.len(), 0 );
 
-		let _e = ph.observe( ObserveConfig::default() ).await;
+		let _e = ph.observe( ObserveConfig::default() );
 
 		// Now we should have pushed again
 		//
@@ -468,7 +470,7 @@ mod tests
 
 		block_on( ph.close() ).expect( "close" );
 
-		let res = ph.observe( ObserveConfig::default() ).await;
+		let res = ph.observe( ObserveConfig::default() );
 
 		assert!( res.is_err() );
 
@@ -483,7 +485,7 @@ mod tests
 	async fn observe_refuse_zero()
 	{
 		let mut ph  = Pharos::<bool>::default();
-		let     res = ph.observe( Channel::Bounded(0).into() ).await;
+		let     res = ph.observe( Channel::Bounded(0).into() );
 
 		assert!( res.is_err() );
 
@@ -499,22 +501,20 @@ mod tests
 	async fn poll_ready_pending()
 	{
 		let mut ph       = Pharos::default();
-		let     _open    = ph.observe( Channel::Bounded(10).into() ).await.expect( "observe" );
-		let mut full     = ph.observe( Channel::Bounded(1 ).into() ).await.expect( "observe" );
-		let     _unbound = ph.observe( Channel::Unbounded.into()   ).await.expect( "observe" );
+		let     _open    = ph.observe( Channel::Bounded(10).into() ).expect( "observe" );
+		let mut full     = ph.observe( Channel::Bounded(1 ).into() ).expect( "observe" );
+		let     _unbound = ph.observe( Channel::Unbounded.into()   ).expect( "observe" );
 
 		poll_fn( move |cx|
 		{
 			let mut ph = Pin::new( &mut ph );
 
-			crate::assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
-
+			assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
 			assert!( ph.as_mut().start_send(true).is_ok() );
-
-			crate::assert_matches!( ph.as_mut().poll_ready(cx), Poll::Pending );
+			assert_matches!( ph.as_mut().poll_ready(cx), Poll::Pending );
 
 			assert_eq!( Pin::new(&mut full).poll_next(cx), Poll::Ready(Some(true)) );
-			crate::assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
+			assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
 
 			().into()
 
@@ -530,16 +530,16 @@ mod tests
 	async fn poll_ready_drop()
 	{
 		let mut ph       = Pharos::<bool>::default();
-		let     _open    = ph.observe( Channel::Bounded(10).into() ).await.expect( "observe" );
-		let     full     = ph.observe( Channel::Bounded(1 ).into() ).await.expect( "observe" );
-		let     _unbound = ph.observe( Channel::Unbounded.into()   ).await.expect( "observe" );
+		let     _open    = ph.observe( Channel::Bounded(10).into() ).expect( "observe" );
+		let     full     = ph.observe( Channel::Bounded(1 ).into() ).expect( "observe" );
+		let     _unbound = ph.observe( Channel::Unbounded.into()   ).expect( "observe" );
 		let mut ph       = Pin::new( &mut ph );
 
 		drop( full );
 
 		poll_fn( move |cx|
 		{
-			crate::assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
+			assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
 
 			assert!( ph.observers[1].is_none() );
 
@@ -563,8 +563,8 @@ mod tests
 
 		for _ in 0..10
 		{
-			let bounded   = ph.observe( Channel::Bounded(1).into() ).await.expect( "observe" );
-			let unbounded = ph.observe( Channel::Unbounded.into()  ).await.expect( "observe" );
+			let bounded   = ph.observe( Channel::Bounded(1).into() ).expect( "observe" );
+			let unbounded = ph.observe( Channel::Unbounded.into()  ).expect( "observe" );
 
 			drop( bounded   );
 			drop( unbounded );
@@ -589,11 +589,11 @@ mod tests
 			let mut ph = Pharos::<bool>::default();
 			let mut ph = Pin::new( &mut ph );
 
-			crate::assert_matches!( ph.as_mut().poll_close(cx), Poll::Ready(Ok(())) );
+			assert_matches!( ph.as_mut().poll_close(cx), Poll::Ready(Ok(())) );
 
 			let res = ph.as_mut().poll_ready(cx);
 
-			crate::assert_matches!( res, Poll::Ready(Err(_)) );
+			assert_matches!( res, Poll::Ready(Err(_)) );
 
 
 			match res
@@ -616,16 +616,15 @@ mod tests
 	async fn start_send_arrive()
 	{
 		let mut ph       = Pharos::<usize>::default();
-		let     _open    = ph.observe( Channel::Bounded(10).into() ).await.expect( "observe" );
-		let mut full     = ph.observe( Channel::Bounded(1 ).into() ).await.expect( "observe" );
-		let     _unbound = ph.observe( Channel::Unbounded.into()   ).await.expect( "observe" );
+		let     _open    = ph.observe( Channel::Bounded(10).into() ).expect( "observe" );
+		let mut full     = ph.observe( Channel::Bounded(1 ).into() ).expect( "observe" );
+		let     _unbound = ph.observe( Channel::Unbounded.into()   ).expect( "observe" );
 
 		poll_fn( move |cx|
 		{
 			let mut ph = Pin::new( &mut ph );
 
-			crate::assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
-
+			assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
 			assert!( ph.as_mut().start_send(3).is_ok() );
 
 			assert_eq!( Pin::new(&mut full).poll_next(cx), Poll::Ready(Some(3)) );
@@ -644,16 +643,16 @@ mod tests
 	async fn poll_flush_drop()
 	{
 		let mut ph       = Pharos::<bool>::default();
-		let     _open    = ph.observe( Channel::Bounded(10).into() ).await.expect( "observe" );
-		let     full     = ph.observe( Channel::Bounded(1 ).into() ).await.expect( "observe" );
-		let     _unbound = ph.observe( Channel::Unbounded.into()   ).await.expect( "observe" );
+		let     _open    = ph.observe( Channel::Bounded(10).into() ).expect( "observe" );
+		let     full     = ph.observe( Channel::Bounded(1 ).into() ).expect( "observe" );
+		let     _unbound = ph.observe( Channel::Unbounded.into()   ).expect( "observe" );
 		let mut ph       = Pin::new( &mut ph );
 
 		drop( full );
 
 		poll_fn( move |cx|
 		{
-			crate::assert_matches!( ph.as_mut().poll_flush(cx), Poll::Ready(Ok(_)) );
+			assert_matches!( ph.as_mut().poll_flush(cx), Poll::Ready(Ok(_)) );
 
 			assert!( ph.observers[1].is_none() );
 
@@ -689,14 +688,14 @@ mod tests
 	{
 		let     clones = Arc::new( AtomicUsize::new(0) );
 		let mut ph     = Pharos::<Counted>::default();
-		let     a      = ph.observe( ObserveConfig::default() ).await.expect( "observe" );
+		let     a      = ph.observe( ObserveConfig::default() ).expect( "observe" );
 
 		ph.send( Counted(clones.clone()) ).await.expect( "send" );
 
 		assert_eq!( clones.load(Ordering::Relaxed), 0 );
 
-		let b = ph.observe( ObserveConfig::default() ).await.expect( "observe" );
-		let c = ph.observe( ObserveConfig::default() ).await.expect( "observe" );
+		let b = ph.observe( ObserveConfig::default() ).expect( "observe" );
+		let c = ph.observe( ObserveConfig::default() ).expect( "observe" );
 
 		ph.send( Counted(clones.clone()) ).await.expect( "send" );
 
@@ -704,7 +703,7 @@ mod tests
 
 		// When the last observer filters out the event, the others still get it.
 		//
-		let _d = ph.observe( ObserveConfig::default().filter(|_| false) ).await.expect( "observe" );
+		let _d = ph.observe( ObserveConfig::default().filter(|_| false) ).expect( "observe" );
 
 		ph.send( Counted(clones.clone()) ).await.expect( "send" );
 
@@ -726,8 +725,8 @@ mod tests
 	async fn close_drops_observers()
 	{
 		let mut ph = Pharos::<bool>::default();
-		let mut a  = ph.observe( ObserveConfig::default()   ).await.expect( "observe" );
-		let mut b  = ph.observe( Channel::Bounded(5).into() ).await.expect( "observe" );
+		let mut a  = ph.observe( ObserveConfig::default()   ).expect( "observe" );
+		let mut b  = ph.observe( Channel::Bounded(5).into() ).expect( "observe" );
 
 		ph.send( true ).await.expect( "send" );
 		ph.close().await.expect( "close" );

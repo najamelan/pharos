@@ -6,11 +6,22 @@ pub mod import
 	//
 	pub(crate) use
 	{
-		async_executors :: { AsyncStd                                                                            } ,
-		futures         :: { channel::mpsc::{ Receiver, UnboundedReceiver }, executor::block_on, future::poll_fn } ,
-		futures         :: { sink::Sink, stream::Stream, task::{ Spawn, SpawnExt }, SinkExt, StreamExt           } ,
-		pharos          :: { *                                                                                   } ,
-		std             :: { pin::Pin, sync::Arc, task::{ Context, Poll }, thread                                } ,
+		async_executors :: { AsyncStd                                        } ,
+		pharos          :: { *                                               } ,
+		std             :: { panic::AssertUnwindSafe, pin::Pin, sync::Arc    } ,
+		std             :: { task::{ Context, Poll }, thread, time::Duration } ,
+
+		futures::
+		{
+			channel::mpsc :: { Receiver, UnboundedReceiver } ,
+			executor      :: { block_on                    } ,
+			future        :: { join, poll_fn, FutureExt    } ,
+			sink          :: { Sink                        } ,
+			stream        :: { Stream                      } ,
+			task          :: { Spawn, SpawnExt             } ,
+			SinkExt                                          ,
+			StreamExt                                        ,
+		},
 	};
 }
 
@@ -82,7 +93,7 @@ impl Observable<IsisEvent> for Goddess
 	type Error = PharErr;
 
 
-	fn observe( &mut self, options: ObserveConfig<IsisEvent> ) -> Observe<'_, IsisEvent, Self::Error>
+	fn observe( &mut self, options: ObserveConfig<IsisEvent> ) -> Result< Events<IsisEvent>, Self::Error >
 	{
 		self.isis.observe( options )
 	}
@@ -94,7 +105,7 @@ impl Observable<NutEvent> for Goddess
 	type Error = PharErr;
 
 
-	fn observe( &mut self, options: ObserveConfig<NutEvent> ) -> Observe<'_, NutEvent, Self::Error>
+	fn observe( &mut self, options: ObserveConfig<NutEvent> ) -> Result< Events<NutEvent>, Self::Error >
 	{
 		self.nut.observe( options )
 	}
@@ -146,7 +157,7 @@ impl Observable<SharedEvent> for Shared
 	type Error = PharErr;
 
 
-	fn observe( &mut self, options: ObserveConfig<SharedEvent> ) -> Observe<'_, SharedEvent, Self::Error>
+	fn observe( &mut self, options: ObserveConfig<SharedEvent> ) -> Result< Events<SharedEvent>, Self::Error >
 	{
 		self.ph.observe( options )
 	}

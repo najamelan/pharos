@@ -20,7 +20,7 @@ use common::{ import::*, * };
 async fn basic()
 {
 	let mut isis   = Goddess::new();
-	let mut events = isis.observe( ObserveConfig::default() ).await.expect( "observe" );
+	let mut events = isis.observe( ObserveConfig::default() ).expect( "observe" );
 
 	isis.sail().await;
 	isis.sail().await;
@@ -40,7 +40,7 @@ async fn basic()
 async fn close_receiver()
 {
 	let mut isis   = Goddess::new();
-	let mut events = isis.observe( ObserveConfig::default() ).await.expect( "observe" );
+	let mut events = isis.observe( ObserveConfig::default() ).expect( "observe" );
 
 	isis.sail().await;
 
@@ -61,8 +61,8 @@ async fn close_receiver()
 async fn one_receiver_drops()
 {
 	let mut isis       = Goddess::new();
-	let mut egypt_evts = isis.observe( ObserveConfig::default() ).await.expect( "observe" );
-	let mut shine_evts = isis.observe( ObserveConfig::default() ).await.expect( "observe" );
+	let mut egypt_evts = isis.observe( ObserveConfig::default() ).expect( "observe" );
+	let mut shine_evts = isis.observe( ObserveConfig::default() ).expect( "observe" );
 
 	isis.sail().await;
 
@@ -90,8 +90,8 @@ async fn one_receiver_drops()
 async fn types()
 {
 	let mut isis = Goddess::new();
-	let mut egypt_evts: Events< IsisEvent > = isis.observe( ObserveConfig::default() ).await.expect( "observe" );
-	let mut shine_evts: Events< NutEvent  > = isis.observe( ObserveConfig::default() ).await.expect( "observe" );
+	let mut egypt_evts: Events< IsisEvent > = isis.observe( ObserveConfig::default() ).expect( "observe" );
+	let mut shine_evts: Events< NutEvent  > = isis.observe( ObserveConfig::default() ).expect( "observe" );
 
 	isis.sail().await;
 	isis.shine().await;
@@ -112,8 +112,8 @@ async fn types()
 async fn threads()
 {
 	let mut isis       = Goddess::new();
-	let mut egypt_evts = isis.observe( ObserveConfig::default() ).await.expect( "observe" );
-	let mut shine_evts = isis.observe( ObserveConfig::default() ).await.expect( "observe" );
+	let mut egypt_evts = isis.observe( ObserveConfig::default() ).expect( "observe" );
+	let mut shine_evts = isis.observe( ObserveConfig::default() ).expect( "observe" );
 
 	thread::spawn( move ||
 	{
@@ -140,7 +140,7 @@ async fn threads()
 async fn alot_of_events()
 {
 	let mut w      = Goddess::new();
-	let mut events = w.observe( ObserveConfig::default() ).await.expect( "observe" );
+	let mut events = w.observe( ObserveConfig::default() ).expect( "observe" );
 	let     amount = 1000;
 
 
@@ -174,7 +174,7 @@ async fn filter()
 		IsisEvent::Dock => true  ,
 	};
 
-	let mut events = isis.observe( ObserveConfig::default().filter(filter) ).await.expect( "observe" );
+	let mut events = isis.observe( ObserveConfig::default().filter(filter) ).expect( "observe" );
 
 	isis.sail().await;
 	isis.sail().await;
@@ -199,7 +199,7 @@ async fn filter_true()
 {
 	let mut isis   = Goddess::new();
 	let     filter = |_: &IsisEvent| true;
-	let mut events = isis.observe( ObserveConfig::default().filter(filter) ).await.expect( "observe" );
+	let mut events = isis.observe( ObserveConfig::default().filter(filter) ).expect( "observe" );
 
 	isis.sail().await;
 	isis.sail().await;
@@ -227,7 +227,7 @@ async fn filter_false()
 {
 	let mut isis   = Goddess::new();
 	let     filter = |_: &IsisEvent| false;
-	let mut events = isis.observe( ObserveConfig::default().filter(filter) ).await.expect( "observe" );
+	let mut events = isis.observe( ObserveConfig::default().filter(filter) ).expect( "observe" );
 
 	isis.sail().await;
 	isis.sail().await;
@@ -258,7 +258,7 @@ async fn filter_move()
 		_ => false                               ,
 	};
 
-	let mut events = isis.observe( ObserveConfig::default().filter_boxed(filter) ).await.expect( "observe" );
+	let mut events = isis.observe( ObserveConfig::default().filter_boxed(filter) ).expect( "observe" );
 
 	isis.sail().await;
 	isis.sail().await;

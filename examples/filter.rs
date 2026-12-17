@@ -25,7 +25,7 @@ impl Observable<NetworkEvent> for Connection
 	type Error = PharErr;
 
 
-	fn observe( &mut self, options: ObserveConfig<NetworkEvent> ) -> Observe<'_, NetworkEvent, Self::Error>
+	fn observe( &mut self, options: ObserveConfig<NetworkEvent> ) -> Result< Events<NetworkEvent>, Self::Error >
 	{
 		self.pharos.observe( options )
 	}
@@ -46,7 +46,7 @@ async fn main()
 	// By creating the config object through into, other options will be defaults, notably here
 	// this will use unbounded channels.
 	//
-	let observer = conn.observe( filter.into() ).await.expect( "observe" );
+	let observer = conn.observe( filter.into() ).expect( "observe" );
 
 	// Combine both options.
 	//

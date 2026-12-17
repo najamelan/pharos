@@ -23,7 +23,7 @@ use common::{ import::*, * };
 async fn basic_wasm()
 {
 	let mut shared = Shared::new();
-	let mut events = shared.observe( Channel::Bounded(1).into() ).await.expect( "observe" );
+	let mut events = shared.observe( Channel::Bounded(1).into() ).expect( "observe" );
 
 	shared.start( AsyncStd );
 	drop( shared );

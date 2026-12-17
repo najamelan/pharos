@@ -1,4 +1,4 @@
-use crate::{ Filter, Observe, ObserveLocal };
+use crate::{ Events, Filter };
 
 
 
@@ -53,7 +53,7 @@ use crate::{ Filter, Observe, ObserveLocal };
 ///
 ///    // Pharos implements observable, so we just forward the call.
 ///    //
-///    fn observe( &mut self, options: ObserveConfig<Steps> ) -> Observe< '_, Steps, Self::Error>
+///    fn observe( &mut self, options: ObserveConfig<Steps> ) -> Result< Events<Steps>, Self::Error >
 ///    {
 ///       self.pharos.observe( options )
 ///    }
@@ -65,7 +65,7 @@ use crate::{ Filter, Observe, ObserveLocal };
 /// async fn task()
 /// {
 ///    let mut foo    = Foo { pharos: Pharos::default() };
-///    let mut errors = foo.observe( Filter::Pointer( Steps::is_err ).into() ).await.expect( "observe" );
+///    let mut errors = foo.observe( Filter::Pointer( Steps::is_err ).into() ).expect( "observe" );
 ///
 ///    // will only be notified on errors thanks to the filter.
 ///    //
@@ -91,34 +91,10 @@ pub trait Observable<Event>
 
 	/// Add an observer to the observable. Options allow choosing the channel type and
 	/// to filter events with a predicate.
-	//
-	fn observe( &mut self, options: ObserveConfig<Event> ) -> Observe<'_, Event, Self::Error>;
-}
-
-
-
-/// Like Observable, but the future returned is not `Send`, thus the observable type does not need to be `Send`.
-//
-pub trait ObservableLocal<Event>
-{
-	/// The error type that is returned if observing is not possible.
 	///
-	/// [Pharos](crate::Pharos) implements
-	/// [Sink](https://docs.rs/futures/latest/futures/sink/trait.Sink.html)
-	/// which has a close method, so observing will no longer be possible after close is called.
-	///
-	/// Other than that, you might want to have moments in your objects lifetime when you don't want to take
-	/// any more observers. Returning a result from [observe_local](ObservableLocal::observe_local) enables that.
-	///
-	/// You can of course map the error of pharos to your own error type.
+	/// Observing does not wait: you receive all events sent after this returns.
 	//
-	type Error: std::error::Error;
-
-
-	/// Add an observer to the observable. Options allow choosing the channel type and
-	/// to filter events with a predicate.
-	//
-	fn observe_local( &mut self, options: ObserveConfig<Event> ) -> ObserveLocal<'_, Event, Self::Error>;
+	fn observe( &mut self, options: ObserveConfig<Event> ) -> Result< Events<Event>, Self::Error >;
 }
 
 
@@ -164,16 +140,16 @@ pub enum Channel
 ///
 /// // Use defaults, unbounded channel and no filter.
 /// //
-/// let events = pharos.observe( ObserveConfig::default() ).await.expect( "observe" );
+/// let events = pharos.observe( ObserveConfig::default() ).expect( "observe" );
 ///
 /// // Use bounded channel and defaults for other options.
 /// //
-/// let bounded = pharos.observe( Channel::Bounded(5).into() ).await.expect( "observe" );
+/// let bounded = pharos.observe( Channel::Bounded(5).into() ).expect( "observe" );
 ///
 /// // Use a filter and defaults for other options.
 /// // Will only receive events if they are bigger than three.
 /// //
-/// let filtered = pharos.observe( Filter::Pointer( |evt| *evt > 3 ).into() ).await.expect( "observe" );
+/// let filtered = pharos.observe( Filter::Pointer( |evt| *evt > 3 ).into() ).expect( "observe" );
 ///
 /// // Set both channel and filter. Note you can only set one filter per observable.
 /// //
@@ -183,7 +159,7 @@ pub enum Channel
 ///    .filter ( |evt| *evt > 3        )
 /// ;
 ///
-/// let both = pharos.observe( opts ).await.expect( "observe" );
+/// let both = pharos.observe( opts ).expect( "observe" );
 /// # });
 /// ```
 //
