@@ -1,4 +1,4 @@
-use crate :: { import::*, Filter, ObserveConfig, observable::Channel, PharErr, ErrorKind };
+use crate::{ import::*, observable::Channel, ErrorKind, Filter, ObserveConfig, PharErr };
 
 
 /// A stream of events. This is returned from [Observable::observe](crate::Observable::observe).
@@ -15,6 +15,7 @@ pub struct Events<Event> where Event: Clone + 'static + Send
 }
 
 
+
 impl<Event> Events<Event> where Event: Clone + 'static + Send
 {
 	pub(crate) fn new( config: ObserveConfig<Event> ) -> (Self, Sender<Event>)
@@ -25,22 +26,23 @@ impl<Event> Events<Event> where Event: Clone + 'static + Send
 			{
 				let (tx, rx) = mpsc::channel( queue_size - 1 );
 
-				( Sender::Bounded{ tx, filter: config.filter }, Receiver::Bounded{ rx } )
+				( Sender::Bounded { tx, filter: config.filter }, Receiver::Bounded { rx } )
 			}
 
 			Channel::Unbounded =>
 			{
 				let (tx, rx) = mpsc::unbounded();
 
-				( Sender::Unbounded{ tx, filter: config.filter }, Receiver::Unbounded{ rx } )
+				( Sender::Unbounded { tx, filter: config.filter }, Receiver::Unbounded { rx } )
 			}
 
-			_ => unreachable!(),
+			_ => unreachable!()
 		};
 
 
-		( Self{ rx }, tx )
+		( Self { rx }, tx )
 	}
+
 
 
 	/// Disconnect from the observable object. This way the sender will stop sending new events
@@ -60,12 +62,12 @@ impl<Event> Stream for Events<Event> where Event: Clone + 'static + Send
 {
 	type Item = Event;
 
+
 	fn poll_next( mut self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< Option<Self::Item> >
 	{
-		Pin::new( &mut self.rx ).poll_next( cx )
+		Pin::new( &mut self.rx ).poll_next(cx)
 	}
 }
-
 
 
 /// The sender of the channel.
@@ -73,14 +75,21 @@ impl<Event> Stream for Events<Event> where Event: Clone + 'static + Send
 //
 pub(crate) enum Sender<Event> where Event: Clone + 'static + Send
 {
-	Bounded  { tx: FutSender         <Event>, filter: Option<Filter<Event>> } ,
-	Unbounded{ tx: FutUnboundedSender<Event>, filter: Option<Filter<Event>> } ,
+	Bounded
+	{
+		tx    : FutSender<Event>,
+		filter: Option< Filter<Event> >,
+	},
+	Unbounded
+	{
+		tx    : FutUnboundedSender<Event>,
+		filter: Option< Filter<Event> >,
+	},
 }
 
 
 
-
-impl<Event> Sender<Event>  where Event: Clone + 'static + Send
+impl<Event> Sender<Event> where Event: Clone + 'static + Send
 {
 	// Verify whether this observer is still around.
 	//
@@ -88,8 +97,8 @@ impl<Event> Sender<Event>  where Event: Clone + 'static + Send
 	{
 		match self
 		{
-			Sender::Bounded  { tx, .. } => tx.is_closed(),
-			Sender::Unbounded{ tx, .. } => tx.is_closed(),
+			Sender::Bounded   { tx, .. } => tx.is_closed() ,
+			Sender::Unbounded { tx, .. } => tx.is_closed() ,
 		}
 	}
 
@@ -100,18 +109,18 @@ impl<Event> Sender<Event>  where Event: Clone + 'static + Send
 	{
 		match self
 		{
-			Sender::Bounded  { filter, .. } => Self::filter_inner( filter, evt ),
-			Sender::Unbounded{ filter, .. } => Self::filter_inner( filter, evt ),
+			Sender::Bounded   { filter, .. } => Self::filter_inner( filter, evt ) ,
+			Sender::Unbounded { filter, .. } => Self::filter_inner( filter, evt ) ,
 		}
 	}
 
 
-	fn filter_inner( filter: &mut Option<Filter<Event>>, evt: &Event ) -> bool
+	fn filter_inner( filter: &mut Option< Filter<Event> >, evt: &Event ) -> bool
 	{
 		match filter
 		{
-			Some(f) => f.call(evt),
-			None    => true       ,
+			Some(f) => f.call(evt) ,
+			None    => true        ,
 		}
 	}
 }
@@ -122,8 +131,14 @@ impl<Event> Sender<Event>  where Event: Clone + 'static + Send
 //
 enum Receiver<Event> where Event: Clone + 'static + Send
 {
-	Bounded  { rx: FutReceiver<Event>          } ,
-	Unbounded{ rx: FutUnboundedReceiver<Event> } ,
+	Bounded
+	{
+		rx: FutReceiver<Event>
+	},
+	Unbounded
+	{
+		rx: FutUnboundedReceiver<Event>
+	},
 }
 
 
@@ -133,39 +148,37 @@ impl<Event> Receiver<Event> where Event: Clone + 'static + Send
 	{
 		match self
 		{
-			Receiver::Bounded  { rx } => rx.close(),
-			Receiver::Unbounded{ rx } => rx.close(),
+			Receiver::Bounded   { rx } => rx.close() ,
+			Receiver::Unbounded { rx } => rx.close() ,
 		};
 	}
 }
 
 
-
-impl<Event> fmt::Debug for Receiver<Event>  where Event: 'static + Clone + Send
+impl<Event> fmt::Debug for Receiver<Event> where Event: 'static + Clone + Send
 {
 	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
 	{
 		match self
 		{
-			Self::Bounded  {..} => write!( f, "pharos::events::Receiver::<{}>::Bounded(_)"  , type_name::<Event>() ),
-			Self::Unbounded{..} => write!( f, "pharos::events::Receiver::<{}>::Unbounded(_)", type_name::<Event>() ),
+			Self::Bounded   { .. } => write!( f, "pharos::events::Receiver::<{}>::Bounded(_)"  , type_name::<Event>() ) ,
+			Self::Unbounded { .. } => write!( f, "pharos::events::Receiver::<{}>::Unbounded(_)", type_name::<Event>() ) ,
 		}
 	}
 }
-
-
 
 
 impl<Event> Stream for Receiver<Event> where Event: Clone + 'static + Send
 {
 	type Item = Event;
 
+
 	fn poll_next( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< Option<Self::Item> >
 	{
 		match self.get_mut()
 		{
-			Receiver::Bounded  { rx } => Pin::new( rx ).poll_next( cx ),
-			Receiver::Unbounded{ rx } => Pin::new( rx ).poll_next( cx ),
+			Receiver::Bounded   { rx } => Pin::new(rx).poll_next(cx) ,
+			Receiver::Unbounded { rx } => Pin::new(rx).poll_next(cx) ,
 		}
 	}
 }
@@ -177,12 +190,12 @@ impl<Event> Sink<Event> for Sender<Event> where Event: Clone + 'static + Send
 	type Error = PharErr;
 
 
-	fn poll_ready( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll<Result<(), Self::Error>>
+	fn poll_ready( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< Result<(), Self::Error> >
 	{
 		match self.get_mut()
 		{
-			Sender::Bounded  { tx, .. } => Pin::new( tx ).poll_ready( cx ).map_err( Into::into ),
-			Sender::Unbounded{ tx, .. } => Pin::new( tx ).poll_ready( cx ).map_err( Into::into ),
+			Sender::Bounded   { tx, .. } => Pin::new(tx).poll_ready(cx).map_err( Into::into ) ,
+			Sender::Unbounded { tx, .. } => Pin::new(tx).poll_ready(cx).map_err( Into::into ) ,
 		}
 	}
 
@@ -191,10 +204,11 @@ impl<Event> Sink<Event> for Sender<Event> where Event: Clone + 'static + Send
 	{
 		match self.get_mut()
 		{
-			Sender::Bounded  { tx, .. } => Pin::new( tx ).start_send( item ).map_err( Into::into ),
-			Sender::Unbounded{ tx, .. } => Pin::new( tx ).start_send( item ).map_err( Into::into ),
+			Sender::Bounded   { tx, .. } => Pin::new(tx).start_send( item ).map_err( Into::into ) ,
+			Sender::Unbounded { tx, .. } => Pin::new(tx).start_send( item ).map_err( Into::into ) ,
 		}
 	}
+
 
 
 	// Note that on futures-rs bounded channels poll_flush has a problematic implementation.
@@ -207,36 +221,35 @@ impl<Event> Sink<Event> for Sender<Event> where Event: Clone + 'static + Send
 	//
 	// We compensate for the error swallowing by checking `is_closed`.
 	//
-	fn poll_flush( self: Pin<&mut Self>, _cx: &mut Context<'_> ) -> Poll<Result<(), Self::Error>>
+	fn poll_flush( self: Pin<&mut Self>, _cx: &mut Context<'_> ) -> Poll< Result<(), Self::Error> >
 	{
 		match self.get_mut()
 		{
-			Sender::Bounded  { tx, .. } =>
+			Sender::Bounded { tx, .. } =>
 			{
-				if tx.is_closed() { Poll::Ready(Err( ErrorKind::Closed.into() ))}
-				else              { Poll::Ready(Ok ( ()                       ))}
+				if tx.is_closed() { Poll::Ready( Err( ErrorKind::Closed.into() ) ) }
+				else              { Poll::Ready( Ok ( ()                       ) ) }
 			}
 
-			Sender::Unbounded{ tx, .. } =>
+			Sender::Unbounded { tx, .. } =>
 			{
-				if tx.is_closed() { Poll::Ready(Err( ErrorKind::Closed.into() ))}
-				else              { Poll::Ready(Ok ( ()                       ))}
+				if tx.is_closed() { Poll::Ready( Err( ErrorKind::Closed.into() ) ) }
+				else              { Poll::Ready( Ok ( ()                       ) ) }
 			}
 		}
 	}
 
 
-	fn poll_close( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll<Result<(), Self::Error>>
+
+	fn poll_close( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< Result<(), Self::Error> >
 	{
 		match self.get_mut()
 		{
-			Sender::Bounded  { tx, .. } => Pin::new( tx ).poll_close( cx ).map_err( Into::into ),
-			Sender::Unbounded{ tx, .. } => Pin::new( tx ).poll_close( cx ).map_err( Into::into ),
+			Sender::Bounded   { tx, .. } => Pin::new(tx).poll_close(cx).map_err( Into::into ) ,
+			Sender::Unbounded { tx, .. } => Pin::new(tx).poll_close(cx).map_err( Into::into ) ,
 		}
 	}
 }
-
-
 
 
 
@@ -246,12 +259,13 @@ mod tests
 {
 	use super::*;
 
-	#[test]
+
+	#[ test ]
 	//
 	fn debug()
 	{
 		let e = Events::<bool>::new( ObserveConfig::default() );
 
-		assert_eq!( "Events { rx: pharos::events::Receiver::<bool>::Unbounded(_) }", &format!( "{:?}", e.0 ) );
+		assert_eq!( "Events { rx: pharos::events::Receiver::<bool>::Unbounded(_) }", &format!("{:?}", e.0) );
 	}
 }

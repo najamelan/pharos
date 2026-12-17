@@ -1,4 +1,5 @@
-use crate :: { import::* };
+use crate::{ import::* };
+
 
 /// Predicate for filtering events.
 ///
@@ -40,10 +41,7 @@ use crate :: { import::* };
 /// let filter = Filter::Pointer( predicate_function );
 /// ```
 //
-pub enum Filter<Event>
-
-	where Event: Clone + 'static + Send ,
-
+pub enum Filter<Event> where Event: Clone + 'static + Send
 {
 	/// A function pointer to a predicate to filter events.
 	//
@@ -51,11 +49,11 @@ pub enum Filter<Event>
 
 	/// A boxed closure to a predicate to filter events.
 	//
-	Closure( Box<dyn FnMut(&Event) -> bool + Send> ),
+	Closure( Box< dyn FnMut(&Event) -> bool + Send > ),
 }
 
 
-impl<Event> Filter<Event>  where Event: Clone + 'static + Send
+impl<Event> Filter<Event> where Event: Clone + 'static + Send
 {
 	/// Invoke the predicate.
 	//
@@ -63,26 +61,24 @@ impl<Event> Filter<Event>  where Event: Clone + 'static + Send
 	{
 		match self
 		{
-			Self::Pointer(f) => f(evt),
-			Self::Closure(f) => f(evt),
+			Self::Pointer(f) => f(evt) ,
+			Self::Closure(f) => f(evt) ,
 		}
 	}
 }
 
 
-impl<Event> fmt::Debug for Filter<Event>  where Event: Clone + 'static + Send
+impl<Event> fmt::Debug for Filter<Event> where Event: Clone + 'static + Send
 {
 	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
 	{
 		match self
 		{
-			Self::Pointer(_) => write!( f, "pharos::Filter<{}>::Pointer(_)", type_name::<Event>() ),
-			Self::Closure(_) => write!( f, "pharos::Filter<{}>::Closure(_)", type_name::<Event>() ),
+			Self::Pointer(_) => write!( f, "pharos::Filter<{}>::Pointer(_)", type_name::<Event>() ) ,
+			Self::Closure(_) => write!( f, "pharos::Filter<{}>::Closure(_)", type_name::<Event>() ) ,
 		}
-
 	}
 }
-
 
 
 #[ cfg( test ) ]
@@ -91,14 +87,15 @@ mod tests
 {
 	use super::*;
 
-	#[test]
+
+	#[ test ]
 	//
 	fn debug()
 	{
-		let f = Filter::Pointer(           |b| *b   );
-		let g = Filter::Closure( Box::new( |b| *b ) );
+		let f = Filter::Pointer( |b| *b );
+		let g = Filter::Closure( Box::new(|b| *b) );
 
-		assert_eq!( "pharos::Filter<bool>::Pointer(_)", &format!( "{:?}", f ) );
-		assert_eq!( "pharos::Filter<bool>::Closure(_)", &format!( "{:?}", g ) );
+		assert_eq!( "pharos::Filter<bool>::Pointer(_)", &format!("{:?}", f) );
+		assert_eq!( "pharos::Filter<bool>::Closure(_)", &format!("{:?}", g) );
 	}
 }

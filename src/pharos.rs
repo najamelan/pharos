@@ -1,4 +1,4 @@
-use crate :: { import::*, Observable, Observe, Events, ObserveConfig, events::Sender, PharErr, ErrorKind, Channel };
+use crate::{ import::*, events::Sender, Channel, ErrorKind, Events, Observable, Observe, ObserveConfig, PharErr };
 
 
 /// The Pharos lighthouse. When you implement [Observable] on your type, you can forward
@@ -27,20 +27,18 @@ use crate :: { import::*, Observable, Observe, Events, ObserveConfig, events::Se
 /// TODO: I will do some benchmarking and see if this can be improved, eg. by keeping a state which tracks which
 /// observers we still have to poll.
 //
-pub struct Pharos<Event>  where Event: 'static + Clone + Send
+pub struct Pharos<Event> where Event: 'static + Clone + Send
 {
 	// Observers never get moved. Their index stays stable, so that when we free a slot,
 	// we can store that in `free_slots`.
 	//
-	observers : Vec<Option< Sender<Event> >>,
-	free_slots: Vec<usize>                  ,
-	closed    : bool                        ,
+	observers : Vec<Option< Sender<Event> >> ,
+	free_slots: Vec<usize>                   ,
+	closed    : bool                         ,
 }
 
 
-
-
-impl<Event> fmt::Debug for Pharos<Event>  where Event: 'static + Clone + Send
+impl<Event> fmt::Debug for Pharos<Event> where Event: 'static + Clone + Send
 {
 	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
 	{
@@ -50,7 +48,7 @@ impl<Event> fmt::Debug for Pharos<Event>  where Event: 'static + Clone + Send
 
 
 
-impl<Event> Pharos<Event>  where Event: 'static + Clone + Send
+impl<Event> Pharos<Event> where Event: 'static + Clone + Send
 {
 	/// Create a new Pharos. May it's light guide you to safe harbor.
 	///
@@ -63,9 +61,9 @@ impl<Event> Pharos<Event>  where Event: 'static + Clone + Send
 	{
 		Self
 		{
-			observers : Vec::with_capacity( capacity ),
-			free_slots: Vec::with_capacity( capacity ),
-			closed    : false                         ,
+			observers : Vec::with_capacity( capacity ) ,
+			free_slots: Vec::with_capacity( capacity ) ,
+			closed    : false                          ,
 		}
 	}
 
@@ -79,6 +77,7 @@ impl<Event> Pharos<Event>  where Event: 'static + Clone + Send
 	}
 
 
+
 	/// Returns the number of actual observers that are still listening (have not closed or dropped the [Events]).
 	/// This will loop and it will verify for each if they are closed, clearing them from the internal storage
 	/// if they are closed. This is similar to what notify does, but without sending an event.
@@ -90,20 +89,19 @@ impl<Event> Pharos<Event>  where Event: 'static + Clone + Send
 
 		for (i, opt) in self.observers.iter_mut().enumerate()
 		{
-			if let Some(observer) = opt
+			if let Some( observer ) = opt
 			{
-				if !observer.is_closed()
-				{
-					count += 1;
-				}
+				if !observer.is_closed() { count += 1; }
 
 				else
 				{
-					self.free_slots.push( i );
+					self.free_slots.push(i);
+
 					*opt = None
 				}
 			}
 		}
+
 
 		count
 	}
@@ -114,62 +112,62 @@ impl<Event> Pharos<Event>  where Event: 'static + Clone + Send
 /// Creates a new pharos, using 10 as the initial capacity of the vector used to store
 /// observers. If this number does really not fit your use case, call [Pharos::new].
 //
-impl<Event> Default for Pharos<Event>  where Event: 'static + Clone + Send
+impl<Event> Default for Pharos<Event> where Event: 'static + Clone + Send
 {
 	fn default() -> Self
 	{
-		Self::new( 10 )
+		Self::new(10)
 	}
 }
 
 
-impl<Event> Observable<Event> for Pharos<Event>  where Event: 'static + Clone + Send
+
+impl<Event> Observable<Event> for Pharos<Event> where Event: 'static + Clone + Send
 {
 	type Error = PharErr;
+
 
 	/// Will re-use slots from disconnected observers to avoid growing to much.
 	///
 	/// TODO: provide API for the client to compact the pharos object after reducing the
 	///       number of observers.
 	//
-	fn observe( &mut self, options: ObserveConfig<Event> ) -> Observe<'_, Event, Self::Error >
+	fn observe( &mut self, options: ObserveConfig<Event> ) -> Observe<'_, Event, Self::Error> { async move
 	{
-		async move
+		if self.closed
 		{
-			if self.closed
+			return Err( ErrorKind::Closed.into() );
+		}
+
+
+		if let Channel::Bounded( queue_size ) = options.channel
+		{
+			if queue_size < 1
 			{
-				return Err( ErrorKind::Closed.into() );
+				return Err( ErrorKind::MinChannelSizeOne.into() );
 			}
+		}
 
 
-			if let Channel::Bounded(queue_size) = options.channel
-			{
-				if queue_size < 1
-				{
-					return Err( ErrorKind::MinChannelSizeOne.into() );
-				}
-			}
+		let (events, sender) = Events::new( options );
 
 
-			let (events, sender) = Events::new( options );
+		// Try to reuse a free slot
+		//
+		if let Some(i) = self.free_slots.pop()
+		{
+			self.observers[i] = Some( sender );
+		}
+
+		else
+		{
+			self.observers.push( Some(sender) );
+		}
 
 
-			// Try to reuse a free slot
-			//
-			if let Some( i ) = self.free_slots.pop()
-			{
-				self.observers[i] = Some( sender );
-			}
+		Ok( events )
 
-			else
-			{
-				self.observers.push( Some( sender ) );
-			}
-
-			Ok( events )
-
-		}.boxed()
-	}
+	}.boxed() }
 }
 
 
@@ -181,9 +179,8 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 	type Error = PharErr;
 
 
-	fn poll_ready( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll<Result<(), Self::Error>>
+	fn poll_ready( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< Result<(), Self::Error> >
 	{
-
 		if self.closed
 		{
 			return Err( ErrorKind::Closed.into() ).into();
@@ -195,13 +192,13 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 		// This is a false warning AFAICT. We need to set obs
 		// to None at the end, which is not possible if we have flattened the iterator.
 		//
-		#[allow(clippy::manual_flatten)]
+		#[ allow( clippy::manual_flatten ) ]
 		//
 		for obs in self.get_mut().observers.iter_mut()
 		{
 			if let Some( ref mut o ) = obs
 			{
-				let res = ready!( Pin::new( o ).poll_ready( cx ) );
+				let res = ready!( Pin::new(o).poll_ready(cx) );
 
 				// Errors mean disconnected, so drop.
 				//
@@ -214,6 +211,7 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 			}
 		}
 
+
 		Ok(()).into()
 	}
 
@@ -221,7 +219,6 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 
 	fn start_send( self: Pin<&mut Self>, evt: Event ) -> Result<(), Self::Error>
 	{
-
 		if self.closed
 		{
 			return Err( ErrorKind::Closed.into() );
@@ -230,30 +227,30 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 
 		let this = self.get_mut();
 
+
 		for (i, opt) in this.observers.iter_mut().enumerate()
 		{
 			// if this spot in the vector has a sender
 			//
-			if let Some( obs ) = opt
+			if let Some(obs) = opt
 			{
 				// if it's closed, let's remove it.
 				//
 				if obs.is_closed()
 				{
-					this.free_slots.push( i );
+					this.free_slots.push(i);
 
 					*opt = None;
 				}
-
 				// else if it is interested in this event
 				//
 				else if obs.filter( &evt )
 				{
 					// if sending fails, remove it
 					//
-					if Pin::new( obs ).start_send( evt.clone() ).is_err()
+					if Pin::new(obs).start_send( evt.clone() ).is_err()
 					{
-						this.free_slots.push( i );
+						this.free_slots.push(i);
 
 						*opt = None;
 					}
@@ -261,14 +258,14 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 			}
 		}
 
+
 		Ok(())
 	}
 
 
 
-	fn poll_flush( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll<Result<(), Self::Error>>
+	fn poll_flush( self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< Result<(), Self::Error> >
 	{
-
 		if self.closed
 		{
 			return Err( ErrorKind::Closed.into() ).into();
@@ -281,24 +278,26 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 		let mut pending = false;
 		let     this    = self.get_mut();
 
+
 		for (i, opt) in this.observers.iter_mut().enumerate()
 		{
 			if let Some( ref mut obs ) = opt
 			{
-				match Pin::new( obs ).poll_flush( cx )
+				match Pin::new(obs).poll_flush(cx)
 				{
-					Poll::Pending       => pending = true ,
-					Poll::Ready(Ok(_))  => continue       ,
+					Poll::Pending        => pending = true ,
+					Poll::Ready( Ok(_) ) => continue       ,
 
-					Poll::Ready(Err(_)) =>
+					Poll::Ready( Err(_) ) =>
 					{
-						this.free_slots.push( i );
+						this.free_slots.push(i);
 
 						*opt = None;
 					}
 				}
 			}
 		}
+
 
 		if pending { Poll::Pending }
 		else       { Ok(()).into() }
@@ -308,7 +307,7 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 
 	/// Will close and drop all observers.
 	//
-	fn poll_close( mut self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll<Result<(), Self::Error>>
+	fn poll_close( mut self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< Result<(), Self::Error> >
 	{
 		if self.closed
 		{
@@ -323,25 +322,26 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 
 		let this = self.get_mut();
 
+
 		for (i, opt) in this.observers.iter_mut().enumerate()
 		{
 			if let Some( ref mut obs ) = opt
 			{
-				let res = ready!( Pin::new( obs ).poll_close( cx ) );
+				let res = ready!( Pin::new(obs).poll_close(cx) );
 
 				if res.is_err()
 				{
-					this.free_slots.push( i );
+					this.free_slots.push(i);
 
 					*opt = None;
 				}
 			}
 		}
 
+
 		Ok(()).into()
 	}
 }
-
 
 
 
@@ -366,16 +366,18 @@ mod tests
 	//
 	// TODO: fix the assert_matches ambiguity. Can we use assert!( matches!() ) from std?
 	//
-	use crate :: { *, import::* };
+	use crate::{ import::*, * };
 
-	#[test]
+
+	#[ test ]
 	//
 	fn debug()
 	{
 		let lighthouse = Pharos::<bool>::default();
 
-		assert_eq!( "pharos::Pharos<bool>", &format!( "{:?}", lighthouse ) );
+		assert_eq!( "pharos::Pharos<bool>", &format!("{:?}", lighthouse) );
 	}
+
 
 	// #[test]
 	// //
@@ -384,102 +386,103 @@ mod tests
 	// 	dbg!( std::mem::size_of::<Option<Sender<bool>>>() );
 	// 	dbg!( std::mem::size_of::<Events<bool>>() );
 	// }
-
-
 	// verify storage_len and num_observers
 	//
-	#[test]
+	#[ test ]
 	//
 	fn new()
 	{
-		let ph = Pharos::<bool>::new( 5 );
+		let ph = Pharos::<bool>::new(5);
 
 		assert_eq!( ph.observers.capacity(), 5 );
 	}
 
 
+
 	// verify storage_len and num_observers
 	//
-	#[async_std::test]
+	#[ async_std::test ]
 	//
 	async fn storage_len()
 	{
 		let mut ph = Pharos::<bool>::default();
 
-			assert_eq!( ph.storage_len   (), 0 );
-			assert_eq!( ph.num_observers (), 0 );
-			assert_eq!( ph.free_slots.len(), 0 );
+		assert_eq!( ph.storage_len()   , 0 );
+		assert_eq!( ph.num_observers() , 0 );
+		assert_eq!( ph.free_slots.len(), 0 );
 
 		let mut a = ph.observe( ObserveConfig::default() ).await.expect( "observe" );
 
-			assert_eq!( ph.storage_len   (), 1 );
-			assert_eq!( ph.num_observers (), 1 );
-			assert_eq!( ph.free_slots.len(), 0 );
+		assert_eq!( ph.storage_len()   , 1 );
+		assert_eq!( ph.num_observers() , 1 );
+		assert_eq!( ph.free_slots.len(), 0 );
 
 		let b = ph.observe( ObserveConfig::default() ).await.expect( "observe" );
 
-			assert_eq!( ph.storage_len   (), 2 );
-			assert_eq!( ph.num_observers (), 2 );
-			assert_eq!( ph.free_slots.len(), 0 );
+		assert_eq!( ph.storage_len()   , 2 );
+		assert_eq!( ph.num_observers() , 2 );
+		assert_eq!( ph.free_slots.len(), 0 );
 
 		a.close();
 
-			assert_eq!( ph.storage_len  () , 2    );
-			assert_eq!( ph.num_observers() , 1    );
-			assert_eq!( &ph.free_slots     , &[0] );
+		assert_eq!(  ph.storage_len()  ,  2   );
+		assert_eq!(  ph.num_observers(),  1   );
+		assert_eq!( &ph.free_slots     , &[0] );
 
-		drop( b );
+		drop(b);
 
-			assert_eq!( ph.storage_len  (), 2       );
-			assert_eq!( ph.num_observers(), 0       );
-			assert_eq!( &ph.free_slots    , &[0, 1] );
+		assert_eq!(  ph.storage_len()  ,  2      );
+		assert_eq!(  ph.num_observers(),  0      );
+		assert_eq!( &ph.free_slots     , &[0, 1] );
 	}
+
 
 
 	// observe: Make sure we are reusing slots
 	//
-	#[async_std::test]
+	#[ async_std::test ]
 	//
 	async fn reuse()
 	{
 		let mut ph = Pharos::<bool>::default();
-		let _a = ph.observe( ObserveConfig::default() ).await;
-		let  b = ph.observe( ObserveConfig::default() ).await;
-		let _c = ph.observe( ObserveConfig::default() ).await;
+		let     _a = ph.observe( ObserveConfig::default() ).await;
+		let     b  = ph.observe( ObserveConfig::default() ).await;
+		let     _c = ph.observe( ObserveConfig::default() ).await;
 
-			assert_eq!( ph.storage_len  (), 3 );
-			assert_eq!( ph.num_observers(), 3 );
+		assert_eq!( ph.storage_len()  , 3 );
+		assert_eq!( ph.num_observers(), 3 );
 
-		drop( b );
+		drop(b);
 
-			// It's important we call num_observers here, to clear the dropped one
-			//
-			assert_eq!( ph.storage_len  (), 3 );
-			assert_eq!( ph.num_observers(), 2 );
+		// It's important we call num_observers here, to clear the dropped one
+		//
+		assert_eq!( ph.storage_len()  , 3 );
+		assert_eq!( ph.num_observers(), 2 );
 
-			assert!( ph.observers[1].is_none() );
-			assert_eq!( &ph.free_slots, &[1] );
+		assert!( ph.observers[1].is_none() );
 
+		assert_eq!( &ph.free_slots, &[1] );
 
 		let _d = ph.observe( ObserveConfig::default() ).await;
 
-			assert_eq!( ph.storage_len   (), 3 );
-			assert_eq!( ph.num_observers (), 3 );
-			assert_eq!( ph.free_slots.len(), 0 );
+		assert_eq!( ph.storage_len()   , 3 );
+		assert_eq!( ph.num_observers() , 3 );
+		assert_eq!( ph.free_slots.len(), 0 );
 
 		let _e = ph.observe( ObserveConfig::default() ).await;
 
-			// Now we should have pushed again
-			//
-			assert_eq!( ph.storage_len   (), 4 );
-			assert_eq!( ph.num_observers (), 4);
-			assert_eq!( ph.free_slots.len(), 0 );
+		// Now we should have pushed again
+		//
+		assert_eq!( ph.storage_len()   , 4 );
+		assert_eq!( ph.num_observers() , 4 );
+		assert_eq!( ph.free_slots.len(), 0 );
 	}
+
 
 
 	// observe: verify we can no longer observe after calling close
 	//
-	#[async_std::test]
+	#[ async_std::test ]
 	//
 	async fn observe_after_close()
 	{
@@ -489,50 +492,51 @@ mod tests
 
 		let res = ph.observe( ObserveConfig::default() ).await;
 
-			assert!   ( res.is_err() );
-			assert_eq!( ErrorKind::Closed, res.unwrap_err().kind() );
+		assert!( res.is_err() );
+
+		assert_eq!( ErrorKind::Closed, res.unwrap_err().kind() );
 	}
 
 
 	// observe: refuse Channel::Bounded(0)
 	//
-	#[async_std::test]
+	#[ async_std::test ]
 	//
 	async fn observe_refuse_zero()
 	{
-		let mut ph = Pharos::<bool>::default();
+		let mut ph  = Pharos::<bool>::default();
+		let     res = ph.observe( Channel::Bounded(0).into() ).await;
 
-		let res = ph.observe( Channel::Bounded(0).into() ).await;
+		assert!( res.is_err() );
 
-			assert!   ( res.is_err() );
-			assert_eq!( ErrorKind::MinChannelSizeOne, res.unwrap_err().kind() );
+		assert_eq!( ErrorKind::MinChannelSizeOne, res.unwrap_err().kind() );
 	}
+
 
 
 	// verify that one observer blocks pharos.
 	//
-	#[async_std::test]
+	#[ async_std::test ]
 	//
 	async fn poll_ready_pending()
 	{
-		let mut ph = Pharos::default();
-
-		let _open    = ph.observe( Channel::Bounded  ( 10 ).into() ).await.expect( "observe" );
-		let mut full = ph.observe( Channel::Bounded  ( 1  ).into() ).await.expect( "observe" );
-		let _unbound = ph.observe( Channel::Unbounded      .into() ).await.expect( "observe" );
+		let mut ph       = Pharos::default();
+		let     _open    = ph.observe( Channel::Bounded(10).into() ).await.expect( "observe" );
+		let mut full     = ph.observe( Channel::Bounded(1 ).into() ).await.expect( "observe" );
+		let     _unbound = ph.observe( Channel::Unbounded.into()   ).await.expect( "observe" );
 
 		poll_fn( move |cx|
 		{
 			let mut ph = Pin::new( &mut ph );
 
-				crate::assert_matches!( ph.as_mut().poll_ready( cx ), Poll::Ready( Ok(_) ) );
-				assert!( ph.as_mut().start_send( true ).is_ok() );
+			crate::assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
 
-				crate::assert_matches!( ph.as_mut().poll_ready( cx ), Poll::Pending );
+			assert!( ph.as_mut().start_send(true).is_ok() );
 
-				assert_eq!( Pin::new( &mut full ).poll_next(cx), Poll::Ready(Some(true)));
+			crate::assert_matches!( ph.as_mut().poll_ready(cx), Poll::Pending );
 
-				crate::assert_matches!( ph.as_mut().poll_ready( cx ), Poll::Ready( Ok(_) ) );
+			assert_eq!( Pin::new(&mut full).poll_next(cx), Poll::Ready(Some(true)) );
+			crate::assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
 
 			().into()
 
@@ -543,24 +547,21 @@ mod tests
 
 	// pharos drops closed observers.
 	//
-	#[async_std::test]
+	#[ async_std::test ]
 	//
 	async fn poll_ready_drop()
 	{
-		let mut ph = Pharos::<bool>::default();
-
-		let _open    = ph.observe( Channel::Bounded  ( 10 ).into() ).await.expect( "observe" );
-		let full     = ph.observe( Channel::Bounded  ( 1  ).into() ).await.expect( "observe" );
-		let _unbound = ph.observe( Channel::Unbounded      .into() ).await.expect( "observe" );
-
-		let mut ph = Pin::new( &mut ph );
+		let mut ph       = Pharos::<bool>::default();
+		let     _open    = ph.observe( Channel::Bounded(10).into() ).await.expect( "observe" );
+		let     full     = ph.observe( Channel::Bounded(1 ).into() ).await.expect( "observe" );
+		let     _unbound = ph.observe( Channel::Unbounded.into()   ).await.expect( "observe" );
+		let mut ph       = Pin::new( &mut ph );
 
 		drop( full );
 
-
 		poll_fn( move |cx|
 		{
-			crate::assert_matches!( ph.as_mut().poll_ready( cx ), Poll::Ready( Ok(_) ) );
+			crate::assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
 
 			assert!( ph.observers[1].is_none() );
 
@@ -577,26 +578,26 @@ mod tests
 	//
 	fn poll_ready_closed()
 	{
-		block_on( poll_fn( move |cx|
+		block_on( poll_fn(move |cx|
 		{
 			let mut ph = Pharos::<bool>::default();
-
 			let mut ph = Pin::new( &mut ph );
 
-				crate::assert_matches!( ph.as_mut().poll_close( cx ), Poll::Ready(Ok(())) );
+			crate::assert_matches!( ph.as_mut().poll_close(cx), Poll::Ready(Ok(())) );
 
-			let res = ph.as_mut().poll_ready( cx );
+			let res = ph.as_mut().poll_ready(cx);
 
-				crate::assert_matches!( res, Poll::Ready( Err(_) ) );
+			crate::assert_matches!( res, Poll::Ready(Err(_)) );
 
-				match res
-				{
-					Poll::Ready( Err( e ) ) => assert_eq!( ErrorKind::Closed, e.kind() ) ,
-					_                       => unreachable!( "wrong result " )           ,
-				}
+
+			match res
+			{
+				Poll::Ready( Err(e) ) => assert_eq!( ErrorKind::Closed, e.kind() ) ,
+				_                     => unreachable!( "wrong result " )           ,
+			}
+
 
 			().into()
-
 		}));
 	}
 
@@ -604,24 +605,24 @@ mod tests
 
 	// start_send verify message arrives.
 	//
-	#[async_std::test]
+	#[ async_std::test ]
 	//
 	async fn start_send_arrive()
 	{
-		let mut ph = Pharos::<usize>::default();
-
-		let _open    = ph.observe( Channel::Bounded  ( 10 ).into() ).await.expect( "observe" );
-		let mut full = ph.observe( Channel::Bounded  ( 1  ).into() ).await.expect( "observe" );
-		let _unbound = ph.observe( Channel::Unbounded      .into() ).await.expect( "observe" );
+		let mut ph       = Pharos::<usize>::default();
+		let     _open    = ph.observe( Channel::Bounded(10).into() ).await.expect( "observe" );
+		let mut full     = ph.observe( Channel::Bounded(1 ).into() ).await.expect( "observe" );
+		let     _unbound = ph.observe( Channel::Unbounded.into()   ).await.expect( "observe" );
 
 		poll_fn( move |cx|
 		{
 			let mut ph = Pin::new( &mut ph );
 
-			crate::assert_matches!( ph.as_mut().poll_ready( cx ), Poll::Ready( Ok(_) ) );
-			assert!( ph.as_mut().start_send( 3 ).is_ok() );
+			crate::assert_matches!( ph.as_mut().poll_ready(cx), Poll::Ready(Ok(_)) );
 
-			assert_eq!( Pin::new( &mut full ).poll_next(cx), Poll::Ready(Some(3)));
+			assert!( ph.as_mut().start_send(3).is_ok() );
+
+			assert_eq!( Pin::new(&mut full).poll_next(cx), Poll::Ready(Some(3)) );
 
 			().into()
 
@@ -632,31 +633,26 @@ mod tests
 
 	// pharos drops closed observers.
 	//
-	#[async_std::test]
+	#[ async_std::test ]
 	//
 	async fn poll_flush_drop()
 	{
-		let mut ph = Pharos::<bool>::default();
-
-		let _open    = ph.observe( Channel::Bounded  ( 10 ).into() ).await.expect( "observe" );
-		let full     = ph.observe( Channel::Bounded  ( 1  ).into() ).await.expect( "observe" );
-		let _unbound = ph.observe( Channel::Unbounded      .into() ).await.expect( "observe" );
-
-		let mut ph = Pin::new( &mut ph );
+		let mut ph       = Pharos::<bool>::default();
+		let     _open    = ph.observe( Channel::Bounded(10).into() ).await.expect( "observe" );
+		let     full     = ph.observe( Channel::Bounded(1 ).into() ).await.expect( "observe" );
+		let     _unbound = ph.observe( Channel::Unbounded.into()   ).await.expect( "observe" );
+		let mut ph       = Pin::new( &mut ph );
 
 		drop( full );
 
 		poll_fn( move |cx|
 		{
-			crate::assert_matches!( ph.as_mut().poll_flush( cx ), Poll::Ready( Ok(_) ) );
+			crate::assert_matches!( ph.as_mut().poll_flush(cx), Poll::Ready(Ok(_)) );
 
 			assert!( ph.observers[1].is_none() );
+
 			().into()
 
 		}).await;
 	}
-
-
-
-
 }

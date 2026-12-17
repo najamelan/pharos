@@ -1,10 +1,9 @@
-#![ cfg_attr( nightly, feature(doc_cfg) ) ]
-#![ doc = include_str!("../README.md") ]
-
-#![ doc    ( html_root_url = "https://docs.rs/pharos" ) ]
-#![ deny   ( missing_docs                             ) ]
-#![ forbid ( unsafe_code                              ) ]
-#![ allow  ( clippy::suspicious_else_formatting       ) ]
+#![ cfg_attr( nightly, feature(doc_cfg)                ) ]
+#![ doc = include_str!( "../README.md" )                 ]
+#![ doc     ( html_root_url = "https://docs.rs/pharos" ) ]
+#![ deny    ( missing_docs                             ) ]
+#![ forbid  ( unsafe_code                              ) ]
+#![ allow   ( clippy::suspicious_else_formatting       ) ]
 
 #![ warn
 (
@@ -21,7 +20,6 @@
 	variant_size_differences      ,
 )]
 
-
 mod error         ;
 mod events        ;
 mod observable    ;
@@ -29,46 +27,48 @@ mod pharos        ;
 mod filter        ;
 mod shared_pharos ;
 
-
-
 pub use
 {
-	self::pharos :: { Pharos                                              } ,
-	filter       :: { Filter                                              } ,
-	observable   :: { Observable, ObservableLocal, ObserveConfig, Channel } ,
-	events       :: { Events                                              } ,
-	error        :: { PharErr, ErrorKind                                  } ,
-	shared_pharos:: { SharedPharos                                        } ,
+	error         :: { ErrorKind, PharErr                                  } ,
+	events        :: { Events                                              } ,
+	filter        :: { Filter                                              } ,
+	observable    :: { Channel, Observable, ObservableLocal, ObserveConfig } ,
+	self::pharos  :: { Pharos                                              } ,
+	shared_pharos :: { SharedPharos                                        } ,
 };
+
 
 
 mod import
 {
 	pub(crate) use
 	{
-		std            :: { fmt, error::Error as ErrorTrait, ops::Deref, any::type_name  } ,
-		std            :: { task::{ Poll, Context }, pin::Pin, future::Future, sync::Arc } ,
-		futures        :: { Stream, Sink, SinkExt, ready, future::FutureExt, lock::Mutex } ,
+		futures :: { future::FutureExt, lock::Mutex, ready, Sink, SinkExt, Stream    } ,
+		std     :: { any::type_name, error::Error as ErrorTrait, fmt, future::Future } ,
+		std     :: { ops::Deref, pin::Pin, sync::Arc, task::{ Context, Poll }        } ,
 
 		futures::channel::mpsc::
 		{
 			self                                      ,
-			Sender            as FutSender            ,
 			Receiver          as FutReceiver          ,
-			UnboundedSender   as FutUnboundedSender   ,
-			UnboundedReceiver as FutUnboundedReceiver ,
 			SendError         as FutSendError         ,
+			Sender            as FutSender            ,
+			UnboundedReceiver as FutUnboundedReceiver ,
+			UnboundedSender   as FutUnboundedSender   ,
 		},
 	};
+
+
 
 	#[ cfg( test ) ]
 	//
 	pub(crate) use
 	{
 		assert_matches :: { assert_matches                      } ,
-		futures        :: { future::poll_fn, executor::block_on } ,
+		futures        :: { executor::block_on, future::poll_fn } ,
 	};
 }
+
 
 use import::*;
 
@@ -76,6 +76,7 @@ use import::*;
 /// A pinned boxed future returned by the Observable::observe method.
 //
 pub type Observe<'a, Event, Error> = Pin<Box< dyn Future< Output = Result<Events<Event>, Error> > + 'a + Send >>;
+
 
 /// A pinned boxed future returned by the ObservableLocal::observe_local method.
 //

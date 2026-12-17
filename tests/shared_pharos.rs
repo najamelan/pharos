@@ -8,8 +8,7 @@
 //
 mod common;
 
-use common::{ *, import::* };
-
+use common::{ import::*, * };
 
 
 #[ async_std::test ]
@@ -17,16 +16,14 @@ use common::{ *, import::* };
 async fn basic()
 {
 	let mut shared = Shared::new();
-	let mut events = shared.observe( Channel::Bounded( 1 ).into() ).await.expect( "observe" );
+	let mut events = shared.observe( Channel::Bounded(1).into() ).await.expect( "observe" );
 
 	shared.start( AsyncStd );
 	drop( shared );
 
-	assert!(matches!( events.next().await.unwrap(), SharedEvent{..} ));
-	assert!(matches!( events.next().await.unwrap(), SharedEvent{..} ));
-	assert!(matches!( events.next().await.unwrap(), SharedEvent{..} ));
-	assert!(matches!( events.next().await.unwrap(), SharedEvent{..} ));
-
+	assert!( matches!(events.next().await.unwrap(), SharedEvent { .. }) );
+	assert!( matches!(events.next().await.unwrap(), SharedEvent { .. }) );
+	assert!( matches!(events.next().await.unwrap(), SharedEvent { .. }) );
+	assert!( matches!(events.next().await.unwrap(), SharedEvent { .. }) );
 	assert_eq!( None, events.next().await );
 }
-

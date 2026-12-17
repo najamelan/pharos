@@ -4,7 +4,8 @@
 //
 mod common;
 
-use common::{ *, import::* };
+use common::{ import::*, * };
+
 
 
 #[ async_std::test ]
@@ -12,16 +13,14 @@ use common::{ *, import::* };
 async fn both()
 {
 	let mut isis = Goddess::new();
+	let mut events: Events< IsisEvent > = isis.observe( Channel::Bounded(5).into() ).await.expect( "observe" );
+	let mut nuevts: Events< NutEvent  > = isis.observe( Channel::Bounded(5).into() ).await.expect( "observe" );
+	let mut ubevts: Events< IsisEvent > = isis.observe( ObserveConfig::default()   ).await.expect( "observe" );
+	let mut ubnuts: Events< NutEvent  > = isis.observe( ObserveConfig::default()   ).await.expect( "observe" );
 
-	let mut events: Events<IsisEvent> = isis.observe( Channel::Bounded( 5 ).into() ).await.expect( "observe" );
-	let mut nuevts: Events<NutEvent>  = isis.observe( Channel::Bounded( 5 ).into() ).await.expect( "observe" );
-
-	let mut ubevts: Events<IsisEvent> = isis.observe( ObserveConfig::default()     ).await.expect( "observe" );
-	let mut ubnuts: Events<NutEvent>  = isis.observe( ObserveConfig::default()     ).await.expect( "observe" );
-
-	isis.sail ().await;
+	isis.sail().await;
 	isis.shine().await;
-	isis.sail ().await;
+	isis.sail().await;
 	isis.shine().await;
 
 	drop( isis );
@@ -29,7 +28,6 @@ async fn both()
 	assert_eq!( IsisEvent::Sail, events.next().await.unwrap() );
 	assert_eq!( IsisEvent::Sail, events.next().await.unwrap() );
 	assert_eq!( None           , events.next().await          );
-
 	assert_eq!( IsisEvent::Sail, ubevts.next().await.unwrap() );
 	assert_eq!( IsisEvent::Sail, ubevts.next().await.unwrap() );
 	assert_eq!( None           , ubevts.next().await          );
@@ -39,7 +37,6 @@ async fn both()
 	assert_eq!( nut_event, nuevts.next().await.unwrap() );
 	assert_eq!( nut_event, nuevts.next().await.unwrap() );
 	assert_eq!( None     , nuevts.next().await          );
-
 	assert_eq!( nut_event, ubnuts.next().await.unwrap() );
 	assert_eq!( nut_event, ubnuts.next().await.unwrap() );
 	assert_eq!( None     , ubnuts.next().await          );

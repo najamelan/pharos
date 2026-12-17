@@ -1,4 +1,6 @@
-use crate :: { Filter, Observe, ObserveLocal };
+use crate::{ Filter, Observe, ObserveLocal };
+
+
 
 /// Indicate that a type is observable. You can call [`observe`](Observable::observe) to get a
 /// stream of events.
@@ -71,9 +73,7 @@ use crate :: { Filter, Observe, ObserveLocal };
 /// }
 /// ```
 //
-pub trait Observable<Event>
-
-	where Event: Clone + 'static + Send ,
+pub trait Observable<Event> where Event: Clone + 'static + Send
 {
 	/// The error type that is returned if observing is not possible.
 	///
@@ -88,18 +88,18 @@ pub trait Observable<Event>
 	//
 	type Error: std::error::Error;
 
+
 	/// Add an observer to the observable. Options allow chosing the channel type and
 	/// to filter events with a predicate.
 	//
-	fn observe( &mut self, options: ObserveConfig<Event> ) -> Observe<'_, Event, Self::Error >;
+	fn observe( &mut self, options: ObserveConfig<Event> ) -> Observe<'_, Event, Self::Error>;
 }
+
 
 
 /// Like Observable, but the future returned is not `Send`, thus the observable type does not need to be `Send`.
 //
-pub trait ObservableLocal<Event>
-
-	where Event: Clone + 'static + Send ,
+pub trait ObservableLocal<Event> where Event: Clone + 'static + Send
 {
 	/// The error type that is returned if observing is not possible.
 	///
@@ -114,27 +114,27 @@ pub trait ObservableLocal<Event>
 	//
 	type Error: std::error::Error;
 
+
 	/// Add an observer to the observable. Options allow chosing the channel type and
 	/// to filter events with a predicate.
 	//
-	fn observe_local( &mut self, options: ObserveConfig<Event> ) -> ObserveLocal<'_, Event, Self::Error >;
+	fn observe_local( &mut self, options: ObserveConfig<Event> ) -> ObserveLocal<'_, Event, Self::Error>;
 }
 
 
 
 /// Choose the type of channel that will be used for your event stream. Used in [ObserveConfig].
 //
-#[ derive( Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord )]
+#[ derive( Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord ) ]
 //
 pub enum Channel
 {
-
 	/// A channel with a limited message queue (the usize parameter). Creates back pressure when the buffer is full.
 	/// This means that producer tasks may block if consumers can't process fast enough.
 	///
 	/// The minimum valid buffer size is 1.
 	//
-	Bounded(usize),
+	Bounded( usize ),
 
 	/// A channel with unbounded capacity. Note that this may lead to unbounded memory consumption if producers
 	/// outpace consumers.
@@ -143,8 +143,9 @@ pub enum Channel
 
 	/// This enum might grow in the future, thanks to this that won't be a breaking change.
 	//
-	__NonExhaustive__
+	__NonExhaustive__,
 }
+
 
 
 impl Default for Channel
@@ -154,7 +155,6 @@ impl Default for Channel
 		Channel::Unbounded
 	}
 }
-
 
 
 /// Configuration for your event stream.
@@ -198,10 +198,9 @@ impl Default for Channel
 //
 pub struct ObserveConfig<Event> where Event: Clone + 'static + Send
 {
-	pub(crate) channel: Channel,
-	pub(crate) filter : Option<Filter<Event>>,
+	pub(crate) channel: Channel                 ,
+	pub(crate) filter : Option< Filter<Event> > ,
 }
-
 
 
 /// Create a default configuration:
@@ -212,11 +211,7 @@ impl<Event> Default for ObserveConfig<Event> where Event: Clone + 'static + Send
 {
 	fn default() -> Self
 	{
-		Self
-		{
-			channel: Channel::default(),
-			filter : None              ,
-		}
+		Self { channel: Channel::default(), filter: None }
 	}
 }
 
@@ -259,10 +254,11 @@ impl<Event> ObserveConfig<Event> where Event: Clone + 'static + Send
 	{
 		debug_assert!( self.filter.is_none(), "You can only set one filter on ObserveConfig" );
 
-		self.filter = Some( Filter::Closure( Box::new(filter) ) );
+		self.filter = Some( Filter::Closure(Box::new(filter)) );
 		self
 	}
 }
+
 
 
 /// Create a [ObserveConfig] from a [Channel], getting default values for other options.
@@ -278,14 +274,10 @@ impl<Event> From<Channel> for ObserveConfig<Event> where Event: Clone + 'static 
 
 /// Create a [ObserveConfig] from a [Filter], getting default values for other options.
 //
-impl<Event> From<Filter<Event>> for ObserveConfig<Event> where Event: Clone + 'static + Send
+impl<Event> From< Filter<Event> > for ObserveConfig<Event> where Event: Clone + 'static + Send
 {
 	fn from( filter: Filter<Event> ) -> Self
 	{
-		Self
-		{
-			filter: Some(filter),
-			..Self::default()
-		}
+		Self { filter: Some( filter ), ..Self::default() }
 	}
 }
