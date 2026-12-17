@@ -140,12 +140,9 @@ impl<Event> Observable<Event> for Pharos<Event> where Event: 'static + Clone + S
 		}
 
 
-		if let Channel::Bounded( queue_size ) = options.channel
+		if options.channel == Channel::Bounded(0)
 		{
-			if queue_size < 1
-			{
-				return Err( ErrorKind::MinChannelSizeOne.into() );
-			}
+			return Err( ErrorKind::MinChannelSizeOne.into() );
 		}
 
 

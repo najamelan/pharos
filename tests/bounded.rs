@@ -1,6 +1,7 @@
 // Tested:
 //
 // ✔ basic functionality
+// ✔ a bounded channel with a queue size of 0 is refused
 // ✔ test closing senders/receivers?
 // ✔ send events of 2 types from one object + something other than an enum without data
 // ✔ accross threads
@@ -29,6 +30,20 @@ async fn basic()
 	assert_eq!( IsisEvent::Sail, events.next().await.unwrap() );
 	assert_eq!( IsisEvent::Sail, events.next().await.unwrap() );
 	assert_eq!( None           , events.next().await          );
+}
+
+
+// A bounded channel needs room for at least one message.
+//
+#[ async_std::test ]
+//
+async fn queue_size_zero()
+{
+	let mut isis = Goddess::new();
+	let res: Result< Events<IsisEvent>, _ > = isis.observe( Channel::Bounded(0).into() ).await;
+	let err = res.expect_err( "observe should fail" );
+
+	assert_eq!( &ErrorKind::MinChannelSizeOne, err.kind() );
 }
 
 

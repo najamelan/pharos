@@ -125,7 +125,7 @@ pub trait ObservableLocal<Event> where Event: Clone + 'static + Send
 
 /// Choose the type of channel that will be used for your event stream. Used in [ObserveConfig].
 //
-#[ derive( Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord ) ]
+#[ derive( Debug, Copy, Clone, Default, PartialEq, Eq, PartialOrd, Ord ) ]
 //
 pub enum Channel
 {
@@ -137,8 +137,9 @@ pub enum Channel
 	Bounded( usize ),
 
 	/// A channel with unbounded capacity. Note that this may lead to unbounded memory consumption if producers
-	/// outpace consumers.
+	/// outpace consumers. This is the default.
 	//
+	#[ default ]
 	Unbounded,
 
 	/// This enum might grow in the future, thanks to this that won't be a breaking change.
@@ -146,15 +147,6 @@ pub enum Channel
 	__NonExhaustive__,
 }
 
-
-
-impl Default for Channel
-{
-	fn default() -> Self
-	{
-		Channel::Unbounded
-	}
-}
 
 
 /// Configuration for your event stream.
