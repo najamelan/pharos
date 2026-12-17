@@ -1,4 +1,5 @@
-use crate :: { import::* };
+use crate::{ import::* };
+
 
 /// Predicate for filtering events.
 ///
@@ -8,12 +9,17 @@ use crate :: { import::* };
 /// cases, hence there is a function pointer variant which does not require boxing. This should
 /// be preferred where possible.
 ///
+/// Filters run in the task that sends the event, once for every observer that has one. Keep them
+/// cheap, as a slow filter slows down sending to all observers. If a filter panics, the panic happens
+/// in the task that sends: that send is aborted, and the observers that come after this one
+/// won't get the event.
+///
 /// ```
 /// use pharos::*;
 ///
 /// let a = 5;
 ///
-/// // This closure captures the a variable from it's environment.
+/// // This closure captures the a variable from its environment.
 /// // We can still use it as a filter by boxing it with `closure`.
 /// //
 /// // Note: it depends on the circumstances, but often enough, we need to
@@ -41,9 +47,6 @@ use crate :: { import::* };
 /// ```
 //
 pub enum Filter<Event>
-
-	where Event: Clone + 'static + Send ,
-
 {
 	/// A function pointer to a predicate to filter events.
 	//
@@ -51,11 +54,11 @@ pub enum Filter<Event>
 
 	/// A boxed closure to a predicate to filter events.
 	//
-	Closure( Box<dyn FnMut(&Event) -> bool + Send> ),
+	Closure( Box< dyn FnMut(&Event) -> bool + Send > ),
 }
 
 
-impl<Event> Filter<Event>  where Event: Clone + 'static + Send
+impl<Event> Filter<Event>
 {
 	/// Invoke the predicate.
 	//
@@ -63,26 +66,24 @@ impl<Event> Filter<Event>  where Event: Clone + 'static + Send
 	{
 		match self
 		{
-			Self::Pointer(f) => f(evt),
-			Self::Closure(f) => f(evt),
+			Self::Pointer(f) => f(evt) ,
+			Self::Closure(f) => f(evt) ,
 		}
 	}
 }
 
 
-impl<Event> fmt::Debug for Filter<Event>  where Event: Clone + 'static + Send
+impl<Event> fmt::Debug for Filter<Event>
 {
 	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
 	{
 		match self
 		{
-			Self::Pointer(_) => write!( f, "pharos::Filter<{}>::Pointer(_)", type_name::<Event>() ),
-			Self::Closure(_) => write!( f, "pharos::Filter<{}>::Closure(_)", type_name::<Event>() ),
+			Self::Pointer(_) => write!( f, "pharos::Filter<{}>::Pointer(_)", type_name::<Event>() ) ,
+			Self::Closure(_) => write!( f, "pharos::Filter<{}>::Closure(_)", type_name::<Event>() ) ,
 		}
-
 	}
 }
-
 
 
 #[ cfg( test ) ]
@@ -91,14 +92,15 @@ mod tests
 {
 	use super::*;
 
-	#[test]
+
+	#[ test ]
 	//
 	fn debug()
 	{
-		let f = Filter::Pointer(           |b| *b   );
-		let g = Filter::Closure( Box::new( |b| *b ) );
+		let f = Filter::Pointer( |b| *b );
+		let g = Filter::Closure( Box::new(|b| *b) );
 
-		assert_eq!( "pharos::Filter<bool>::Pointer(_)", &format!( "{:?}", f ) );
-		assert_eq!( "pharos::Filter<bool>::Closure(_)", &format!( "{:?}", g ) );
+		assert_eq!( "pharos::Filter<bool>::Pointer(_)", &format!("{:?}", f) );
+		assert_eq!( "pharos::Filter<bool>::Closure(_)", &format!("{:?}", g) );
 	}
 }

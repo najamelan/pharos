@@ -2,34 +2,42 @@
 
 use pharos::*;
 
+
 #[ derive( Clone, Debug, PartialEq, Copy ) ]
 //
 enum NetworkEvent
 {
-	 Open    ,
-	 Error   ,
-	 Closing ,
-	 Closed  ,
+	Open    ,
+	Error   ,
+	Closing ,
+	Closed  ,
 }
 
-struct Connection { pharos: Pharos<NetworkEvent> }
+
+struct Connection
+{
+	pharos: Pharos<NetworkEvent>,
+}
+
 
 impl Observable<NetworkEvent> for Connection
 {
 	type Error = PharErr;
 
-	fn observe( &mut self, options: ObserveConfig<NetworkEvent>) -> Observe< '_, NetworkEvent, Self::Error >
+
+	fn observe( &mut self, options: ObserveConfig<NetworkEvent> ) -> Result< Events<NetworkEvent>, Self::Error >
 	{
-		 self.pharos.observe( options )
+		self.pharos.observe( options )
 	}
 }
+
 
 
 #[ async_std::main ]
 //
 async fn main()
 {
-	let mut conn = Connection{ pharos: Pharos::default() };
+	let mut conn = Connection { pharos: Pharos::default() };
 
 	// We will only get close events.
 	//
@@ -38,7 +46,7 @@ async fn main()
 	// By creating the config object through into, other options will be defaults, notably here
 	// this will use unbounded channels.
 	//
-	let observer = conn.observe( filter.into() ).await.expect( "observe" );
+	let observer = conn.observe( filter.into() ).expect( "observe" );
 
 	// Combine both options.
 	//

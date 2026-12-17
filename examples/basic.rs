@@ -1,13 +1,17 @@
 use
 {
+	futures :: { SinkExt, StreamExt } ,
 	pharos  :: { *                  } ,
-	futures :: { StreamExt, SinkExt } ,
 };
 
 
 // here we put a pharos object on our struct
 //
-struct Goddess { pharos: Pharos<GoddessEvent> }
+struct Goddess
+{
+	pharos: Pharos<GoddessEvent>,
+}
+
 
 
 impl Goddess
@@ -16,6 +20,7 @@ impl Goddess
 	{
 		Self { pharos: Pharos::default() }
 	}
+
 
 	// Send Goddess sailing so she can tweet about it!
 	//
@@ -29,6 +34,7 @@ impl Goddess
 }
 
 
+
 // Event types need to implement clone, but you can wrap them in Arc if not. Also they will be
 // cloned, so if you will have several observers and big event data, putting them in an Arc is
 // definitely best. It has no benefit to put a simple dataless enum in an Arc though.
@@ -37,7 +43,7 @@ impl Goddess
 //
 enum GoddessEvent
 {
-	Sailing
+	Sailing,
 }
 
 
@@ -50,14 +56,16 @@ impl Observable<GoddessEvent> for Goddess
 {
 	type Error = PharErr;
 
-	fn observe( &mut self, options: ObserveConfig<GoddessEvent>) -> Observe<'_, GoddessEvent, Self::Error >
+
+	fn observe( &mut self, options: ObserveConfig<GoddessEvent> ) -> Result< Events<GoddessEvent>, Self::Error >
 	{
 		self.pharos.observe( options )
 	}
 }
 
 
-#[async_std::main]
+
+#[ async_std::main ]
 //
 async fn main()
 {
@@ -67,7 +75,7 @@ async fn main()
 	// - channel type (bounded/unbounded)
 	// - a predicate to filter events
 	//
-	let mut events = isis.observe( Channel::Bounded( 3 ).into() ).await.expect( "observe" );
+	let mut events = isis.observe( Channel::Bounded(3).into() ).expect( "observe" );
 
 	// trigger an event
 	//
@@ -81,6 +89,6 @@ async fn main()
 	//
 	drop( isis );
 
-	assert_eq!( GoddessEvent::Sailing, evt );
-	assert_eq!( None, events.next().await );
+	assert_eq!( GoddessEvent::Sailing, evt                 );
+	assert_eq!( None                 , events.next().await );
 }

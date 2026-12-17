@@ -9,10 +9,9 @@ use crate::{ import::* };
 //
 pub struct PharErr
 {
-	pub(crate) inner: Option< Box<dyn ErrorTrait + Send + Sync> >,
-	pub(crate) kind : ErrorKind,
+	pub(crate) inner: Option< Box<dyn ErrorTrait + Send + Sync> > ,
+	pub(crate) kind : ErrorKind                                   ,
 }
-
 
 
 impl PharErr
@@ -34,11 +33,16 @@ impl From<ErrorKind> for PharErr
 	}
 }
 
+
 impl From<FutSendError> for PharErr
 {
 	fn from( inner: FutSendError ) -> Self
 	{
-		Self { inner: Some( Box::new( inner ) ), kind: ErrorKind::SendError }
+		Self
+		{
+			inner: Some( Box::new(inner) ) ,
+			kind : ErrorKind::SendError    ,
+		}
 	}
 }
 
@@ -58,7 +62,7 @@ pub enum ErrorKind
 	SendError,
 
 	/// The pharos object is already closed. You can no longer send messages or observe it.
-	/// This should only happen if you call [SinkExt::close](https://docs.rs/futures-preview/0.3.0-alpha.19/futures/sink/trait.SinkExt.html#method.close) on it.
+	/// This should only happen if you call [SinkExt::close](https://docs.rs/futures/latest/futures/sink/trait.SinkExt.html#method.close) on it.
 	//
 	Closed,
 
@@ -66,6 +70,7 @@ pub enum ErrorKind
 	//
 	MinChannelSizeOne,
 }
+
 
 
 impl PartialEq<&ErrorKind> for ErrorKind
@@ -76,6 +81,7 @@ impl PartialEq<&ErrorKind> for ErrorKind
 	}
 }
 
+
 impl PartialEq<ErrorKind> for &ErrorKind
 {
 	fn eq( &self, other: &ErrorKind ) -> bool
@@ -85,20 +91,20 @@ impl PartialEq<ErrorKind> for &ErrorKind
 }
 
 
-
 impl ErrorTrait for PharErr
 {
-	fn source( &self ) -> Option< &(dyn ErrorTrait + 'static) >
+	fn source( &self ) -> Option<&(dyn ErrorTrait + 'static)>
 	{
 		// Somehow using as_deref gives us thread bound problems...
 		//
 		#[ allow( clippy::option_as_ref_deref ) ]
 		//
-		self.inner.as_ref().map( |e| -> &(dyn ErrorTrait + 'static) { e.deref() } )
+		self.inner.as_ref().map( |e| -> &(dyn ErrorTrait + 'static)
+		{
+			e.deref()
+		})
 	}
 }
-
-
 
 
 impl fmt::Display for ErrorKind
@@ -107,10 +113,9 @@ impl fmt::Display for ErrorKind
 	{
 		match self
 		{
-			Self::SendError         => fmt::Display::fmt( "Channel closed.", f ) ,
-			Self::MinChannelSizeOne => fmt::Display::fmt( "The minimum valid buffer size for Channel::Bounded is 1, you send in 0.", f ) ,
-
-			_ => unreachable!(),
+			Self::SendError         => fmt::Display::fmt( "Channel closed."                     , f )                                    ,
+			Self::Closed            => fmt::Display::fmt( "The pharos object is already closed.", f )                                    ,
+			Self::MinChannelSizeOne => fmt::Display::fmt( "The minimum valid buffer size for Channel::Bounded is 1, you sent in 0.", f ) ,
 		}
 	}
 }
@@ -122,11 +127,34 @@ impl fmt::Display for PharErr
 	{
 		let inner = match self.source()
 		{
-			Some(e) => format!( " Caused by: {}", e ),
-			None    => String::new()                 ,
+			Some(e) => format!( " Caused by: {}", e ) ,
+			None    => String::new()                  ,
 		};
 
 		write!( f, "pharos::PharErr: {}{}", self.kind, inner )
 	}
 }
 
+
+
+#[ cfg( test ) ]
+//
+mod tests
+{
+	use super::*;
+
+
+	// Display must not panic for any kind of error.
+	//
+	#[ test ]
+	//
+	fn display()
+	{
+		let closed: PharErr = ErrorKind::Closed.into();
+		let min   : PharErr = ErrorKind::MinChannelSizeOne.into();
+
+		assert_eq!( "pharos::PharErr: The pharos object is already closed.", closed.to_string() );
+
+		assert!( min.to_string().starts_with("pharos::PharErr: The minimum valid buffer size") );
+	}
+}

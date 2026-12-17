@@ -9,8 +9,10 @@ package:
   # - Update CHANGELOG.md.
   # - Update version numbers in Cargo.yml, Cargo.toml, install section of readme.
   #
+  # - `caf` (format with the structural rustfmt fork, see CONTRIBUTING.md) and review the diff.
   # - `touch **.rs && cargo clippy --tests --examples --benches --all-features`
   # - `cargo update`
+  # - `cargo outdated --root-deps-only`
   # - `cargo udeps --all-targets --all-features`
   # - `cargo audit`
   # - `cargo crev crate verify --show-all --recursive` and review.
@@ -24,10 +26,10 @@ package:
   # - `git tag x.x.x` with version number.
   # - `git push && git push --tags`
   #
-  version       : 0.5.3
+  version       : 0.6.0
   name          : pharos
   authors       : [ Naja Melan <najamelan@autistici.org> ]
-  edition       : '2021'
+  edition       : '2024'
   readme        : README.md
   license       : Unlicense
   repository    : https://github.com/najamelan/pharos
@@ -35,19 +37,13 @@ package:
   description   : Observer pattern which generates a futures 0.3 stream of events
   categories    : [ asynchronous ]
   keywords      : [ observer, futures, stream, broadcast, publish_subscribe ]
-  exclude       : [ tests, examples, ci, .travis.yml, TODO.md, CONTRIBUTING.md ]
+  exclude       : [ tests, examples, ci, TODO.md, CONTRIBUTING.md ]
 
   metadata:
     docs:
       rs:
         all-features: true
         targets     : []
-
-
-badges:
-
-  travis-ci   : { repository: najamelan/pharos   }
-  maintenance : { status    : actively-developed }
 
 
 dependencies:
@@ -60,8 +56,16 @@ dev-dependencies:
   futures           : ^0.3
   assert_matches    : ^1
   async-std         : { version: ^1  , features: [ attributes ] }
-  async_executors   : { version: ^0.4, features: [ async_std  ] }
-  wasm-bindgen-test : ^0.3
+  async_executors   : { version: ^0.8, features: [ async_std  ] }
+
+
+target:
+
+  'cfg(target_arch = "wasm32")':
+
+    dev-dependencies:
+
+      wasm-bindgen-test : ^0.3
 
 build-dependencies:
 

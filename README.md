@@ -8,11 +8,11 @@
 
 > An introduction to pharos is available in many formats: [video](https://youtu.be/BAzsxW-nxh8), [wikipedia](https://en.wikipedia.org/wiki/Lighthouse_of_Alexandria) and it was even honored by many artists like [this painting by Micheal Turner](http://omeka.wustl.edu/omeka/files/original/2694d12580166e77d40afd37b492a78e.jpg).
 
-More seriously, pharos is a small [observer](https://en.wikipedia.org/wiki/Observer_pattern) library that let's you create futures 0.3 streams that observers can listen to.
+More seriously, pharos is a small [observer](https://en.wikipedia.org/wiki/Observer_pattern) library that lets you create futures 0.3 streams that observers can listen to.
 
-I created it to leverage interoperability we can create by using async [Stream](https://docs.rs/futures-preview/0.3.0-alpha.19/futures/stream/trait.Stream.html) and [Sink](https://docs.rs/futures-preview/0.3.0-alpha.19/futures/sink/trait.Sink.html) from the futures library. So you can use all stream combinators, forward it into Sinks and so on.
+I created it to leverage interoperability we can create by using async [Stream](https://docs.rs/futures/latest/futures/stream/trait.Stream.html) and [Sink](https://docs.rs/futures/latest/futures/sink/trait.Sink.html) from the futures library. So you can use all stream combinators, forward it into Sinks and so on.
 
-Minimal rustc version: 1.39.
+Minimal rustc version: 1.85.
 
 ## Table of Contents
 
@@ -36,7 +36,7 @@ The main issue with this crate right now is the possibility for the observable t
 
 TODO: To mitigate these problems effectively, I will add a ring channel where the channel will only buffer a certain amount events and will overwrite the oldest event instead of blocking the sender when the buffer is full.
 
-This crate has: `#![ forbid( unsafe_code ) ]`, but it's dependency (futures library) uses a lot of unsafe code.
+This crate has: `#![ forbid( unsafe_code ) ]`, but its dependency (futures library) uses a lot of unsafe code.
 
 
 ### Limitations
@@ -60,14 +60,14 @@ With [cargo yaml](https://gitlab.com/storedbox/cargo-yaml):
 ```yaml
 dependencies:
 
-  pharos: ^0.5
+  pharos: ^0.6
 ```
 
 With raw Cargo.toml
 ```toml
 [dependencies]
 
-   pharos = "0.5"
+   pharos = "0.6"
 ```
 
 ### Upgrade
@@ -77,24 +77,24 @@ Please check out the [changelog](https://github.com/najamelan/pharos/blob/master
 
 ### Dependencies
 
-This crate only has but one dependency. Cargo will automatically handle it for you. This dependency contains `unsafe` code.
+This crate only has one dependency. Cargo will automatically handle it for you. This dependency contains `unsafe` code.
 
 ```yaml
 dependencies:
 
-  futures: { version: ^0.3, default-features: false }
+  futures: { version: ^0.3, default-features: false, features: [ std ] }
 ```
 
 ## Usage
 
 `pharos` only works from async code, implementing Sink to notify observers. You can notify observers from within
-`poll_*` methods by calling the poll methods of the [Sink](https://docs.rs/futures-preview/0.3.0-alpha.19/futures/sink/trait.Sink.html) impl directly. In async context you can use [SinkExt::send](https://docs.rs/futures-preview/0.3.0-alpha.19/futures/sink/trait.SinkExt.html#method.send). Observers must consume the messages fast enough, otherwise they will slow down the observable (bounded channel) or cause memory leak (unbounded channel).
+`poll_*` methods by calling the poll methods of the [Sink](https://docs.rs/futures/latest/futures/sink/trait.Sink.html) impl directly. In async context you can use [SinkExt::send](https://docs.rs/futures/latest/futures/sink/trait.SinkExt.html#method.send). Observers must consume the messages fast enough, otherwise they will slow down the observable (bounded channel) or cause memory leak (unbounded channel).
 
 Whenever observers want to unsubscribe, they can just drop the stream or call `close` on it. If you are an observable and you want to notify observers that no more messages will follow, just drop the pharos object. Failing that, create an event type that signifies EOF and send that to observers.
 
 Your event type will be cloned once for each observer, so you might want to put it in an Arc if it's bigger than 2 pointer sizes (eg. there's no point putting an enum without data in an Arc).
 
-When you need to notify a pharos object from several async tasks, you can use [`SharedPharos`]. This type allows observing and notifying with a shared reference and handles synchronyzation internally.
+When you need to notify a pharos object from several async tasks, you can use [`SharedPharos`]. This type allows observing and notifying with a shared reference and handles synchronization internally.
 
 Examples can be found in the [examples](https://github.com/najamelan/pharos/tree/master/examples) directory. Here is the most basic one:
 
@@ -122,8 +122,9 @@ impl Goddess
    //
    pub async fn sail( &mut self )
    {
-      // It's infallible. Observers that error will be dropped, since the only kind of errors on
-      // channels are when the channel is closed.
+      // In practice it's infallible but this is the interface from futures::Sink. 
+      // Observers that err will be dropped by the pharos object, since the only kind 
+      // of errors on channels are when the channel is closed.
       //
       self.pharos.send( GoddessEvent::Sailing ).await.expect( "notify observers" );
    }
@@ -151,7 +152,7 @@ impl Observable<GoddessEvent> for Goddess
 {
    type Error = PharErr;
 
-   fn observe( &mut self, options: ObserveConfig<GoddessEvent>) -> Observe< '_, GoddessEvent, Self::Error >
+   fn observe( &mut self, options: ObserveConfig<GoddessEvent>) -> Result< Events<GoddessEvent>, Self::Error >
    {
       self.pharos.observe( options )
    }
@@ -168,7 +169,7 @@ async fn main()
   // - channel type (bounded/unbounded)
   // - a predicate to filter events
   //
-  let mut events = isis.observe( Channel::Bounded( 3 ).into() ).await.expect( "observe" );
+  let mut events = isis.observe( Channel::Bounded( 3 ).into() ).expect( "observe" );
 
   // trigger an event
   //
@@ -212,7 +213,7 @@ impl Observable<NetworkEvent> for Connection
 {
    type Error = PharErr;
 
-   fn observe( &mut self, options: ObserveConfig<NetworkEvent>) -> Observe< '_, NetworkEvent, Self::Error >
+   fn observe( &mut self, options: ObserveConfig<NetworkEvent>) -> Result< Events<NetworkEvent>, Self::Error >
    {
        self.pharos.observe( options )
    }
@@ -236,7 +237,7 @@ async fn main()
    // By creating the config object through into, other options will be defaults, notably here
    // this will use unbounded channels.
    //
-   let observer = conn.observe( filter.into() ).await.expect( "observe" );
+   let observer = conn.observe( filter.into() ).expect( "observe" );
 
    // Combine both options.
    //
@@ -245,7 +246,7 @@ async fn main()
 
    // Get everything but close events over a bounded channel with queue size 5.
    //
-   let bounded_observer = conn.observe( opts ).await.expect( "observe" );
+   let bounded_observer = conn.observe( opts ).expect( "observe" );
 }
 ```
 

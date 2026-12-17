@@ -1,6 +1,7 @@
 // Tested:
 //
 // ✔ basic functionality
+// ✔ a bounded channel with a queue size of 0 is refused
 // ✔ test closing senders/receivers?
 // ✔ send events of 2 types from one object + something other than an enum without data
 // ✔ accross threads
@@ -11,8 +12,7 @@
 //
 mod common;
 
-use common::{ *, import::* };
-
+use common::{ import::*, * };
 
 
 #[ async_std::test ]
@@ -20,10 +20,11 @@ use common::{ *, import::* };
 async fn basic()
 {
 	let mut isis   = Goddess::new();
-	let mut events = isis.observe( Channel::Bounded( 2 ).into() ).await.expect( "observe" );
+	let mut events = isis.observe( Channel::Bounded(2).into() ).expect( "observe" );
 
 	isis.sail().await;
 	isis.sail().await;
+
 	drop( isis );
 
 	assert_eq!( IsisEvent::Sail, events.next().await.unwrap() );
@@ -31,6 +32,19 @@ async fn basic()
 	assert_eq!( None           , events.next().await          );
 }
 
+
+// A bounded channel needs room for at least one message.
+//
+#[ async_std::test ]
+//
+async fn queue_size_zero()
+{
+	let mut isis = Goddess::new();
+	let res: Result< Events<IsisEvent>, _ > = isis.observe( Channel::Bounded(0).into() );
+	let err = res.expect_err( "observe should fail" );
+
+	assert_eq!( &ErrorKind::MinChannelSizeOne, err.kind() );
+}
 
 
 // Verify that if we close the receiver, the next notify will never arrive on the stream.
@@ -40,15 +54,18 @@ async fn basic()
 async fn close_receiver()
 {
 	let mut isis   = Goddess::new();
-	let mut events = isis.observe( Channel::Bounded( 5 ).into() ).await.expect( "observe" );
+	let mut events = isis.observe( Channel::Bounded(5).into() ).expect( "observe" );
 
 	isis.sail().await;
+
 	events.close();
+
 	isis.sail().await;
 
 	assert_eq!( IsisEvent::Sail, events.next().await.unwrap() );
 	assert_eq!( None           , events.next().await          );
 }
+
 
 
 // Verify that if one receiver gets dropped, others can continue receiving
@@ -58,8 +75,8 @@ async fn close_receiver()
 async fn one_receiver_drops()
 {
 	let mut isis       = Goddess::new();
-	let mut egypt_evts = isis.observe( Channel::Bounded( 1 ).into() ).await.expect( "observe" );
-	let mut shine_evts = isis.observe( Channel::Bounded( 2 ).into() ).await.expect( "observe" );
+	let mut egypt_evts = isis.observe( Channel::Bounded(1).into() ).expect( "observe" );
+	let mut shine_evts = isis.observe( Channel::Bounded(2).into() ).expect( "observe" );
 
 	isis.sail().await;
 
@@ -88,17 +105,17 @@ async fn types()
 	// Note that because of the asserts below type inference works here and we don't have to
 	// put type annotation, but I do find it quite obscure and better to be explicit.
 	//
-	let mut shine_evts: Events<NutEvent>  = isis.observe( Channel::Bounded( 5 ).into() ).await.expect( "observe" );
-	let mut egypt_evts: Events<IsisEvent> = isis.observe( Channel::Bounded( 5 ).into() ).await.expect( "observe" );
+	let mut shine_evts: Events< NutEvent  > = isis.observe( Channel::Bounded(5).into() ).expect( "observe" );
+	let mut egypt_evts: Events< IsisEvent > = isis.observe( Channel::Bounded(5).into() ).expect( "observe" );
 
 	isis.shine().await;
-	isis.sail ().await;
+	isis.sail().await;
 
 	let shine_evt = shine_evts.next().await.unwrap();
 	let egypt_evt = egypt_evts.next().await.unwrap();
 
-	assert_eq!( NutEvent{ time: "midnight".into() }, shine_evt );
-	assert_eq!( IsisEvent::Sail                    , egypt_evt );
+	assert_eq!( NutEvent { time: "midnight".into() }, shine_evt );
+	assert_eq!( IsisEvent::Sail                     , egypt_evt );
 }
 
 
@@ -110,15 +127,14 @@ async fn types()
 async fn threads()
 {
 	let mut isis       = Goddess::new();
-	let mut egypt_evts = isis.observe( Channel::Bounded( 5 ).into() ).await.expect( "observe" );
-	let mut shine_evts = isis.observe( Channel::Bounded( 5 ).into() ).await.expect( "observe" );
-
+	let mut egypt_evts = isis.observe( Channel::Bounded(5).into() ).expect( "observe" );
+	let mut shine_evts = isis.observe( Channel::Bounded(5).into() ).expect( "observe" );
 
 	thread::spawn( move ||
 	{
 		block_on( async move
 		{
-			isis.sail ().await;
+			isis.sail().await;
 			isis.shine().await;
 		});
 	});
@@ -126,8 +142,8 @@ async fn threads()
 	let shine_evt = shine_evts.next().await.unwrap();
 	let egypt_evt = egypt_evts.next().await.unwrap();
 
-	assert_eq!( NutEvent{ time: "midnight".into() }, shine_evt );
-	assert_eq!( IsisEvent::Sail                    , egypt_evt );
+	assert_eq!( NutEvent { time: "midnight".into() }, shine_evt );
+	assert_eq!( IsisEvent::Sail                     , egypt_evt );
 }
 
 
@@ -177,8 +193,6 @@ async fn block_sender()
 	pool.block_on();
 }
 */
-
-
 // Basic filter usage, only Dock should be returned.
 //
 #[ async_std::test ]
@@ -187,19 +201,14 @@ async fn filter()
 {
 	let mut isis = Goddess::new();
 
-	let filter = |evt: &IsisEvent|
+	let filter = |evt: &IsisEvent| match evt
 	{
-		match evt
-		{
-			IsisEvent::Sail => false,
-			IsisEvent::Dock => true ,
-		}
+		IsisEvent::Sail => false ,
+		IsisEvent::Dock => true  ,
 	};
 
-
-	let opts = ObserveConfig::from( Channel::Bounded( 5 ) ).filter( filter );
-
-	let mut events = isis.observe( opts ).await.expect( "observe" );
+	let     opts   = ObserveConfig::from( Channel::Bounded(5) ).filter( filter );
+	let mut events = isis.observe( opts ).expect( "observe" );
 
 	isis.sail().await;
 	isis.sail().await;
@@ -222,14 +231,10 @@ async fn filter()
 //
 async fn filter_true()
 {
-	let mut isis = Goddess::new();
-
-	let filter = |_: &IsisEvent| true;
-
-	let opts = ObserveConfig::from( Channel::Bounded( 5 ) ).filter( filter );
-
-
-	let mut events = isis.observe( opts ).await.expect( "observe" );
+	let mut isis   = Goddess::new();
+	let     filter = |_: &IsisEvent| true;
+	let     opts   = ObserveConfig::from( Channel::Bounded(5) ).filter( filter );
+	let mut events = isis.observe( opts ).expect( "observe" );
 
 	isis.sail().await;
 	isis.sail().await;
@@ -255,14 +260,10 @@ async fn filter_true()
 //
 async fn filter_false()
 {
-	let mut isis = Goddess::new();
-
-	let filter = |_: &IsisEvent| false;
-
-	let opts = ObserveConfig::from( Channel::Bounded( 5 ) ).filter( filter );
-
-
-	let mut events = isis.observe( opts ).await.expect( "observe" );
+	let mut isis   = Goddess::new();
+	let     filter = |_: &IsisEvent| false;
+	let     opts   = ObserveConfig::from( Channel::Bounded(5) ).filter( filter );
+	let mut events = isis.observe( opts ).expect( "observe" );
 
 	isis.sail().await;
 	isis.sail().await;
@@ -283,23 +284,18 @@ async fn filter_false()
 //
 async fn filter_move()
 {
-	let mut isis   = Goddess::new();
+	let mut isis = Goddess::new();
 	let v: Vec<u8> = Vec::new();
 
-	let filter = move |evt: &IsisEvent|
+	let filter = move |evt: &IsisEvent| match evt
 	{
-		match evt
-		{
-			IsisEvent::Sail if v.is_empty() => false,
-			IsisEvent::Dock if v.is_empty() => true ,
-			_                               => false,
-		}
+		IsisEvent::Sail if v.is_empty() => false ,
+		IsisEvent::Dock if v.is_empty() => true  ,
+		_ => false                               ,
 	};
 
-	let opts = ObserveConfig::from( Channel::Bounded( 5 ) ).filter_boxed( filter );
-
-
-	let mut events = isis.observe( opts ).await.expect( "observe" );
+	let     opts   = ObserveConfig::from( Channel::Bounded(5) ).filter_boxed( filter );
+	let mut events = isis.observe( opts ).expect( "observe" );
 
 	isis.sail().await;
 	isis.sail().await;
@@ -313,5 +309,3 @@ async fn filter_move()
 	assert_eq!( IsisEvent::Dock, events.next().await.unwrap() );
 	assert_eq!( None           , events.next().await          );
 }
-
-
