@@ -184,26 +184,24 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 		}
 
 
+		let this = self.get_mut();
+
+
 		// As soon as any is not ready, we are not ready.
 		//
-		// This is a false warning AFAICT. We need to set obs
-		// to None at the end, which is not possible if we have flattened the iterator.
-		//
-		#[ allow( clippy::manual_flatten ) ]
-		//
-		for obs in self.get_mut().observers.iter_mut()
+		for (i, opt) in this.observers.iter_mut().enumerate()
 		{
-			if let Some(o) = obs
+			if let Some(obs) = opt
 			{
-				let res = ready!( Pin::new(o).poll_ready(cx) );
+				let res = ready!( Pin::new(obs).poll_ready(cx) );
 
 				// Errors mean disconnected, so drop.
 				//
 				if res.is_err()
 				{
-					// TODO: why don't we add to free_slots here like below?
-					//
-					*obs = None;
+					this.free_slots.push(i);
+
+					*opt = None;
 				}
 			}
 		}
@@ -354,7 +352,7 @@ mod tests
 	// - ✔ observe: cannot observe after calling close
 	// - ✔ observe: refuse Channel::Bounded(0)
 	// - ✔ poll_ready have a channel that is full, verify we return pending.
-	// - ✔ poll_ready have a channel that is disconnected, verify we drop it.
+	// - ✔ poll_ready have a channel that is disconnected, verify we drop it and reuse the slot.
 	// - ✔ poll_ready should return closed if the pharos is closed.
 	// - ✔ start_send verify message arrives
 	// - ✔ start_send drop disconnected channel
@@ -562,9 +560,37 @@ mod tests
 
 			assert!( ph.observers[1].is_none() );
 
+			assert_eq!( &ph.free_slots, &[1] );
+
 			().into()
 
 		}).await;
+	}
+
+
+
+	// Observers that are dropped get detected in poll_ready when sending, their slot must be reused.
+	//
+	#[ async_std::test ]
+	//
+	async fn send_reuses_slots()
+	{
+		let mut ph = Pharos::<bool>::default();
+
+
+		for _ in 0..10
+		{
+			let bounded   = ph.observe( Channel::Bounded(1).into() ).await.expect( "observe" );
+			let unbounded = ph.observe( Channel::Unbounded.into()  ).await.expect( "observe" );
+
+			drop( bounded   );
+			drop( unbounded );
+
+			ph.send( true ).await.expect( "send" );
+		}
+
+
+		assert_eq!( ph.storage_len(), 2 );
 	}
 
 
