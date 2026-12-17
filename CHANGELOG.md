@@ -15,6 +15,9 @@
     Passing that variant to `observe` panicked.
   - The types and traits no longer require `Event: Clone + 'static + Send`. Only the methods that need it
     do: sending requires `Clone`, `Observable` for `Pharos` and `SharedPharos` requires `Send`.
+  - Closing a `Pharos` now drops all observers, which frees their filters and the storage. They still
+    receive the events in their channel before their stream ends, like before.
+  - Sending gives the event itself to the last observer instead of a clone.
 
 ### Fixed
 

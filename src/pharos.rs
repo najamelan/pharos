@@ -214,12 +214,18 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone
 
 		let this = self.get_mut();
 
+		// The last observer gets the event itself instead of a clone.
+		//
+		let     last = this.observers.iter().rposition( Option::is_some );
+		let mut evt  = Some(evt);
+
 
 		for (i, opt) in this.observers.iter_mut().enumerate()
 		{
 			// if this spot in the vector has a sender
 			//
 			if let Some(obs) = opt
+				&& let Some(e) = &evt
 			{
 				// if it's closed, let's remove it.
 				//
@@ -231,11 +237,14 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone
 				}
 				// else if it is interested in this event
 				//
-				else if obs.filter( &evt )
+				else if obs.filter(e)
 				{
+					let item = if Some(i) == last { evt.take() } else { evt.clone() };
+
 					// if sending fails, remove it
 					//
-					if Pin::new(obs).start_send( evt.clone() ).is_err()
+					if let Some( item ) = item
+						&& Pin::new(obs).start_send( item ).is_err()
 					{
 						this.free_slots.push(i);
 
@@ -292,39 +301,19 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone
 
 
 
-	/// Will close and drop all observers.
+	/// Will close and drop all observers. They still receive the events that are in their channel,
+	/// after which their stream ends.
 	//
-	fn poll_close( mut self: Pin<&mut Self>, cx: &mut Context<'_> ) -> Poll< Result<(), Self::Error> >
+	fn poll_close( self: Pin<&mut Self>, _cx: &mut Context<'_> ) -> Poll< Result<(), Self::Error> >
 	{
-		if self.closed
-		{
-			return Ok(()).into();
-		}
-
-		else
-		{
-			self.closed = true;
-		}
-
-
 		let this = self.get_mut();
 
+		this.closed = true;
 
-		for (i, opt) in this.observers.iter_mut().enumerate()
-		{
-			if let Some(obs) = opt
-			{
-				let res = ready!( Pin::new(obs).poll_close(cx) );
-
-				if res.is_err()
-				{
-					this.free_slots.push(i);
-
-					*opt = None;
-				}
-			}
-		}
-
+		// Dropping a sender closes the channel, like poll_close on it does.
+		//
+		this.observers.clear();
+		this.free_slots.clear();
 
 		Ok(()).into()
 	}
@@ -350,6 +339,8 @@ mod tests
 	// - ✔ start_send drop disconnected channel
 	// - ✔ start_send filter message
 	// - ✔ poll_flush drop on error
+	// - ✔ start_send: the last observer gets the event itself instead of a clone
+	// - ✔ poll_close drops observers, they still get the events sent before
 	//
 	// TODO: fix the assert_matches ambiguity. Can we use assert!( matches!() ) from std?
 	//
@@ -669,5 +660,82 @@ mod tests
 			().into()
 
 		}).await;
+	}
+
+
+	// An event that counts how often it gets cloned.
+	//
+	#[ derive( Debug ) ]
+	//
+	struct Counted( Arc<AtomicUsize> );
+
+
+	impl Clone for Counted
+	{
+		fn clone( &self ) -> Self
+		{
+			self.0.fetch_add( 1, Ordering::Relaxed );
+			Self( self.0.clone() )
+		}
+	}
+
+
+
+	// The last observer gets the event itself, the others a clone.
+	//
+	#[ async_std::test ]
+	//
+	async fn start_send_clones()
+	{
+		let     clones = Arc::new( AtomicUsize::new(0) );
+		let mut ph     = Pharos::<Counted>::default();
+		let     a      = ph.observe( ObserveConfig::default() ).await.expect( "observe" );
+
+		ph.send( Counted(clones.clone()) ).await.expect( "send" );
+
+		assert_eq!( clones.load(Ordering::Relaxed), 0 );
+
+		let b = ph.observe( ObserveConfig::default() ).await.expect( "observe" );
+		let c = ph.observe( ObserveConfig::default() ).await.expect( "observe" );
+
+		ph.send( Counted(clones.clone()) ).await.expect( "send" );
+
+		assert_eq!( clones.load(Ordering::Relaxed), 2 );
+
+		// When the last observer filters out the event, the others still get it.
+		//
+		let _d = ph.observe( ObserveConfig::default().filter(|_| false) ).await.expect( "observe" );
+
+		ph.send( Counted(clones.clone()) ).await.expect( "send" );
+
+		assert_eq!( clones.load(Ordering::Relaxed), 5 );
+
+		drop(ph);
+
+		assert_eq!( a.count().await, 3 );
+		assert_eq!( b.count().await, 2 );
+		assert_eq!( c.count().await, 2 );
+	}
+
+
+
+	// Closing drops all observers, they still get the events that were sent before.
+	//
+	#[ async_std::test ]
+	//
+	async fn close_drops_observers()
+	{
+		let mut ph = Pharos::<bool>::default();
+		let mut a  = ph.observe( ObserveConfig::default()   ).await.expect( "observe" );
+		let mut b  = ph.observe( Channel::Bounded(5).into() ).await.expect( "observe" );
+
+		ph.send( true ).await.expect( "send" );
+		ph.close().await.expect( "close" );
+
+		assert_eq!( ph.storage_len(), 0          );
+		assert_eq!( a.next().await  , Some(true) );
+		assert_eq!( a.next().await  , None       );
+		assert_eq!( b.next().await  , Some(true) );
+		assert_eq!( b.next().await  , None       );
 	}
 }

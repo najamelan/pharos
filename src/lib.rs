@@ -64,8 +64,9 @@ mod import
 	//
 	pub(crate) use
 	{
-		assert_matches :: { assert_matches                      } ,
-		futures        :: { executor::block_on, future::poll_fn } ,
+		assert_matches    :: { assert_matches                                 } ,
+		futures           :: { executor::block_on, future::poll_fn, StreamExt } ,
+		std::sync::atomic :: { AtomicUsize, Ordering                          } ,
 	};
 }
 
