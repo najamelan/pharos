@@ -1,11 +1,4 @@
 # Auto-generated from "Cargo.yml"
-[badges]
-[badges.maintenance]
-status = "actively-developed"
-
-[badges.travis-ci]
-repository = "najamelan/pharos"
-
 [build-dependencies]
 rustc_version = "^0.4"
 
@@ -34,7 +27,7 @@ categories = ["asynchronous"]
 description = "Observer pattern which generates a futures 0.3 stream of events"
 documentation = "https://docs.rs/pharos"
 edition = "2024"
-exclude = ["tests", "examples", "ci", ".travis.yml", "TODO.md", "CONTRIBUTING.md"]
+exclude = ["tests", "examples", "ci", "TODO.md", "CONTRIBUTING.md"]
 keywords = ["observer", "futures", "stream", "broadcast", "publish_subscribe"]
 license = "Unlicense"
 name = "pharos"
