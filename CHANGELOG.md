@@ -9,6 +9,11 @@
 
   [0.6.0]: https://github.com/najamelan/pharos/compare/0.5.3...0.6.0
 
+### Fixed
+
+  - Formatting a `PharErr` of kind `ErrorKind::Closed` (eg. printing the error of a send after close)
+    panicked with `unreachable!()`.
+
 ### Updated
 
   - Rust edition 2024. This requires Rust 1.85.
