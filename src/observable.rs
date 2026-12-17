@@ -78,7 +78,7 @@ pub trait Observable<Event> where Event: Clone + 'static + Send
 	/// The error type that is returned if observing is not possible.
 	///
 	/// [Pharos](crate::Pharos) implements
-	/// [Sink](https://docs.rs/futures-preview/0.3.0-alpha.19/futures/sink/trait.Sink.html)
+	/// [Sink](https://docs.rs/futures/latest/futures/sink/trait.Sink.html)
 	/// which has a close method, so observing will no longer be possible after close is called.
 	///
 	/// Other than that, you might want to have moments in your objects lifetime when you don't want to take
@@ -104,7 +104,7 @@ pub trait ObservableLocal<Event> where Event: Clone + 'static + Send
 	/// The error type that is returned if observing is not possible.
 	///
 	/// [Pharos](crate::Pharos) implements
-	/// [Sink](https://docs.rs/futures-preview/0.3.0-alpha.19/futures/sink/trait.Sink.html)
+	/// [Sink](https://docs.rs/futures/latest/futures/sink/trait.Sink.html)
 	/// which has a close method, so observing will no longer be possible after close is called.
 	///
 	/// Other than that, you might want to have moments in your objects lifetime when you don't want to take

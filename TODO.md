@@ -10,7 +10,6 @@
 - try_recv, which allows just checking if there is an event without blocking the task until there is,
   handy for cooperative cancellation.
 - use matches! in docs and examples for filters.
-- test on wasm
 - should Pharos be Sync?
 - use NonZeroUsize as parameter in bounded channel
 - make Events clone, means we can only work with broadcast channels

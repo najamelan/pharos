@@ -2,7 +2,7 @@ use crate::{ import::*, events::Sender, Channel, ErrorKind, Events, Observable, 
 
 
 /// The Pharos lighthouse. When you implement [Observable] on your type, you can forward
-/// the [`observe`](Observable::observe) method to Pharos and use [SinkExt::send](https://docs.rs/futures-preview/0.3.0-alpha.19/futures/sink/trait.SinkExt.html#method.send) to notify observers.
+/// the [`observe`](Observable::observe) method to Pharos and use [SinkExt::send](https://docs.rs/futures/latest/futures/sink/trait.SinkExt.html#method.send) to notify observers.
 ///
 /// You can of course create several `Pharos` (I know, historical sacrilege) for (different) types
 /// of events.
@@ -16,11 +16,11 @@ use crate::{ import::*, events::Sender, Channel, ErrorKind, Events, Observable, 
 /// returned an error, which means it is closed or disconnected. However, we currently don't
 /// compact the vector. Slots are reused for new observers, but the vector never shrinks.
 ///
-/// **Note**: we only detect that observers can be removed when [SinkExt::send](https://docs.rs/futures-preview/0.3.0-alpha.19/futures/sink/trait.SinkExt.html#method.send) or [Pharos::num_observers]
+/// **Note**: we only detect that observers can be removed when [SinkExt::send](https://docs.rs/futures/latest/futures/sink/trait.SinkExt.html#method.send) or [Pharos::num_observers]
 /// is being called. Otherwise, we won't find out about disconnected observers and the vector of observers
 /// will not mark deleted observers and thus their slots can not be reused.
 ///
-/// The [Sink](https://docs.rs/futures-preview/0.3.0-alpha.19/futures/sink/trait.Sink.html) impl
+/// The [Sink](https://docs.rs/futures/latest/futures/sink/trait.Sink.html) impl
 /// is not very optimized for the moment. It just loops over all observers in each poll method
 /// so it will call `poll_ready` and `poll_flush` again for observers that already returned `Poll::Ready(Ok(()))`.
 ///
