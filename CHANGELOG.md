@@ -22,7 +22,8 @@
     observers coming and going, the storage of `Pharos` kept growing and sending got slower.
   - Formatting a `PharErr` of kind `ErrorKind::Closed` (eg. printing the error of a send after close)
     panicked with `unreachable!()`.
-  - Documentation: links to an alpha of futures-preview, minimal rustc version, typos.
+  - Documentation: links to an alpha of futures-preview, minimal rustc version, stale notes and TODOs,
+    the `ObserveConfig` example now awaits the futures, typos.
 
 ### Updated
 

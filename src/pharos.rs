@@ -23,9 +23,6 @@ use crate::{ import::*, events::Sender, Channel, ErrorKind, Events, Observable, 
 /// The [Sink](https://docs.rs/futures/latest/futures/sink/trait.Sink.html) impl
 /// is not very optimized for the moment. It just loops over all observers in each poll method
 /// so it will call `poll_ready` and `poll_flush` again for observers that already returned `Poll::Ready(Ok(()))`.
-///
-/// TODO: I will do some benchmarking and see if this can be improved, eg. by keeping a state which tracks which
-/// observers we still have to poll.
 //
 pub struct Pharos<Event>
 {
@@ -50,12 +47,10 @@ impl<Event> fmt::Debug for Pharos<Event>
 
 impl<Event> Pharos<Event>
 {
-	/// Create a new Pharos. May it's light guide you to safe harbor.
+	/// Create a new Pharos. May its light guide you to safe harbor.
 	///
-	/// You can set the initial capacity of the vector of observers, if you know you will a lot of observers
-	/// it will save allocations by setting this to a higher number.
-	///
-	/// For pharos 0.4.0 on x64 Linux: `std::mem::size_of::<Option<Sender<_>>>() == 56 bytes`.
+	/// You can set the initial capacity of the vector of observers. If you know you will have a lot of observers,
+	/// setting this to a higher number saves allocations.
 	//
 	pub fn new( capacity: usize ) -> Self
 	{
@@ -69,7 +64,7 @@ impl<Event> Pharos<Event>
 
 
 	/// Returns the size of the vector used to store the observers. Useful for debugging and testing if it
-	/// seems to get to big.
+	/// seems to get too big.
 	//
 	pub fn storage_len( &self ) -> usize
 	{
@@ -127,10 +122,7 @@ impl<Event> Observable<Event> for Pharos<Event> where Event: Send
 	type Error = PharErr;
 
 
-	/// Will re-use slots from disconnected observers to avoid growing to much.
-	///
-	/// TODO: provide API for the client to compact the pharos object after reducing the
-	///       number of observers.
+	/// Will re-use slots from disconnected observers to avoid growing too much.
 	//
 	fn observe( &mut self, options: ObserveConfig<Event> ) -> Observe<'_, Event, Self::Error> { async move
 	{

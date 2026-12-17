@@ -89,7 +89,7 @@ pub trait Observable<Event>
 	type Error: std::error::Error;
 
 
-	/// Add an observer to the observable. Options allow chosing the channel type and
+	/// Add an observer to the observable. Options allow choosing the channel type and
 	/// to filter events with a predicate.
 	//
 	fn observe( &mut self, options: ObserveConfig<Event> ) -> Observe<'_, Event, Self::Error>;
@@ -108,14 +108,14 @@ pub trait ObservableLocal<Event>
 	/// which has a close method, so observing will no longer be possible after close is called.
 	///
 	/// Other than that, you might want to have moments in your objects lifetime when you don't want to take
-	/// any more observers. Returning a result from [observe](Observable::observe) enables that.
+	/// any more observers. Returning a result from [observe_local](ObservableLocal::observe_local) enables that.
 	///
 	/// You can of course map the error of pharos to your own error type.
 	//
 	type Error: std::error::Error;
 
 
-	/// Add an observer to the observable. Options allow chosing the channel type and
+	/// Add an observer to the observable. Options allow choosing the channel type and
 	/// to filter events with a predicate.
 	//
 	fn observe_local( &mut self, options: ObserveConfig<Event> ) -> ObserveLocal<'_, Event, Self::Error>;
@@ -150,12 +150,13 @@ pub enum Channel
 
 /// Configuration for your event stream.
 ///
-/// Pass to [Observable::observe] when subscribing. This let's you choose the type of [channel](Channel) and let's
-/// you set a [filter](Filter) to ignore certain events.
+/// Pass to [Observable::observe] when subscribing. This lets you choose the type of [channel](Channel) and
+/// set a [filter](Filter) to ignore certain events.
 ///
 /// ```
 /// use pharos::*;
 ///
+/// # futures::executor::block_on( async {
 /// // We choose event type usize for simplicity. You choose whatever type you want here,
 /// // as long as it's `Clone` (to send it) and `Send` (to observe it).
 /// //
@@ -163,16 +164,16 @@ pub enum Channel
 ///
 /// // Use defaults, unbounded channel and no filter.
 /// //
-/// pharos.observe( ObserveConfig::default() );
+/// let events = pharos.observe( ObserveConfig::default() ).await.expect( "observe" );
 ///
 /// // Use bounded channel and defaults for other options.
 /// //
-/// pharos.observe( Channel::Bounded(5).into() );
+/// let bounded = pharos.observe( Channel::Bounded(5).into() ).await.expect( "observe" );
 ///
 /// // Use a filter and defaults for other options.
 /// // Will only receive events if they are bigger than three.
 /// //
-/// pharos.observe( Filter::Pointer( |evt| *evt > 3 ).into() );
+/// let filtered = pharos.observe( Filter::Pointer( |evt| *evt > 3 ).into() ).await.expect( "observe" );
 ///
 /// // Set both channel and filter. Note you can only set one filter per observable.
 /// //
@@ -182,7 +183,8 @@ pub enum Channel
 ///    .filter ( |evt| *evt > 3        )
 /// ;
 ///
-/// pharos.observe( opts );
+/// let both = pharos.observe( opts ).await.expect( "observe" );
+/// # });
 /// ```
 //
 #[ derive( Debug ) ]

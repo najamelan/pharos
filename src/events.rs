@@ -4,8 +4,6 @@ use crate::{ import::*, observable::Channel, ErrorKind, Filter, ObserveConfig, P
 /// A stream of events. This is returned from [Observable::observe](crate::Observable::observe).
 /// You will only start receiving events from the moment you call this. Any events in the observed
 /// object emitted before will not be delivered.
-///
-/// For pharos 0.4.0 on x64 Linux: `std::mem::size_of::<Events<_>>() == 16`
 //
 #[ derive( Debug ) ]
 //
@@ -69,7 +67,6 @@ impl<Event> Stream for Events<Event>
 
 
 /// The sender of the channel.
-/// For pharos 0.4.0 on x64 Linux: `std::mem::size_of::<Sender<_>>() == 56`
 //
 pub(crate) enum Sender<Event>
 {

@@ -26,3 +26,7 @@
 
 Sending out to observers is async and provides back pressure. Other sends and adding observers requires that we are not in the middle of sending out.
 
+- benchmark the Sink impl of Pharos. It loops over all observers in every poll method, so it calls
+  `poll_ready` and `poll_flush` again for observers that already returned `Poll::Ready(Ok(()))`. We could
+  keep track of which observers we still have to poll.
+- provide an API to compact the storage of the pharos object after the number of observers went down.
