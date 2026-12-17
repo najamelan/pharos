@@ -13,6 +13,8 @@
 
   - BREAKING: `Channel` is now `#[non_exhaustive]` instead of having a `__NonExhaustive__` variant.
     Passing that variant to `observe` panicked.
+  - The types and traits no longer require `Event: Clone + 'static + Send`. Only the methods that need it
+    do: sending requires `Clone`, `Observable` for `Pharos` and `SharedPharos` requires `Send`.
 
 ### Fixed
 

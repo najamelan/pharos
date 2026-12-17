@@ -9,14 +9,14 @@ use crate::{ import::*, observable::Channel, ErrorKind, Filter, ObserveConfig, P
 //
 #[ derive( Debug ) ]
 //
-pub struct Events<Event> where Event: Clone + 'static + Send
+pub struct Events<Event>
 {
 	rx: Receiver<Event>,
 }
 
 
 
-impl<Event> Events<Event> where Event: Clone + 'static + Send
+impl<Event> Events<Event>
 {
 	pub(crate) fn new( config: ObserveConfig<Event> ) -> (Self, Sender<Event>)
 	{
@@ -56,7 +56,7 @@ impl<Event> Events<Event> where Event: Clone + 'static + Send
 
 // Just forward
 //
-impl<Event> Stream for Events<Event> where Event: Clone + 'static + Send
+impl<Event> Stream for Events<Event>
 {
 	type Item = Event;
 
@@ -71,7 +71,7 @@ impl<Event> Stream for Events<Event> where Event: Clone + 'static + Send
 /// The sender of the channel.
 /// For pharos 0.4.0 on x64 Linux: `std::mem::size_of::<Sender<_>>() == 56`
 //
-pub(crate) enum Sender<Event> where Event: Clone + 'static + Send
+pub(crate) enum Sender<Event>
 {
 	Bounded
 	{
@@ -87,7 +87,7 @@ pub(crate) enum Sender<Event> where Event: Clone + 'static + Send
 
 
 
-impl<Event> Sender<Event> where Event: Clone + 'static + Send
+impl<Event> Sender<Event>
 {
 	// Verify whether this observer is still around.
 	//
@@ -127,7 +127,7 @@ impl<Event> Sender<Event> where Event: Clone + 'static + Send
 
 /// The receiver of the channel, abstracting over different channel types.
 //
-enum Receiver<Event> where Event: Clone + 'static + Send
+enum Receiver<Event>
 {
 	Bounded
 	{
@@ -140,7 +140,7 @@ enum Receiver<Event> where Event: Clone + 'static + Send
 }
 
 
-impl<Event> Receiver<Event> where Event: Clone + 'static + Send
+impl<Event> Receiver<Event>
 {
 	fn close( &mut self )
 	{
@@ -153,7 +153,7 @@ impl<Event> Receiver<Event> where Event: Clone + 'static + Send
 }
 
 
-impl<Event> fmt::Debug for Receiver<Event> where Event: 'static + Clone + Send
+impl<Event> fmt::Debug for Receiver<Event>
 {
 	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
 	{
@@ -166,7 +166,7 @@ impl<Event> fmt::Debug for Receiver<Event> where Event: 'static + Clone + Send
 }
 
 
-impl<Event> Stream for Receiver<Event> where Event: Clone + 'static + Send
+impl<Event> Stream for Receiver<Event>
 {
 	type Item = Event;
 
@@ -183,7 +183,7 @@ impl<Event> Stream for Receiver<Event> where Event: Clone + 'static + Send
 
 
 
-impl<Event> Sink<Event> for Sender<Event> where Event: Clone + 'static + Send
+impl<Event> Sink<Event> for Sender<Event>
 {
 	type Error = PharErr;
 

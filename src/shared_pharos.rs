@@ -6,14 +6,14 @@ use crate::{ import::*, Events, Observable, Observe, ObserveConfig, PharErr, Pha
 //
 #[ derive( Debug, Clone ) ]
 //
-pub struct SharedPharos<Event> where Event: 'static + Clone + Send
+pub struct SharedPharos<Event>
 {
 	pharos: Arc<Mutex< Pharos<Event> >>,
 }
 
 
 
-impl<Event> SharedPharos<Event> where Event: 'static + Clone + Send
+impl<Event> SharedPharos<Event>
 {
 	/// Create a SharedPharos object.
 	//
@@ -25,7 +25,7 @@ impl<Event> SharedPharos<Event> where Event: 'static + Clone + Send
 
 	/// Notify observers.
 	//
-	pub async fn notify( &self, evt: Event ) -> Result<(), PharErr>
+	pub async fn notify( &self, evt: Event ) -> Result<(), PharErr> where Event: Clone
 	{
 		let mut ph = self.pharos.lock().await;
 
@@ -37,7 +37,7 @@ impl<Event> SharedPharos<Event> where Event: 'static + Clone + Send
 	//
 	pub async fn observe_shared( &self, options: ObserveConfig<Event> )
 
-		-> Result< Events<Event>, <Self as Observable<Event>>::Error >
+		-> Result< Events<Event>, <Self as Observable<Event>>::Error > where Event: Send
 	{
 		let mut ph = self.pharos.lock().await;
 
@@ -47,7 +47,7 @@ impl<Event> SharedPharos<Event> where Event: 'static + Clone + Send
 
 
 
-impl<Event> Default for SharedPharos<Event> where Event: 'static + Clone + Send
+impl<Event> Default for SharedPharos<Event>
 {
 	fn default() -> Self
 	{
@@ -56,7 +56,7 @@ impl<Event> Default for SharedPharos<Event> where Event: 'static + Clone + Send
 }
 
 
-impl<Event> Observable<Event> for SharedPharos<Event> where Event: 'static + Clone + Send
+impl<Event> Observable<Event> for SharedPharos<Event> where Event: Send
 {
 	type Error = PharErr;
 

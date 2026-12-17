@@ -27,7 +27,7 @@ use crate::{ import::*, events::Sender, Channel, ErrorKind, Events, Observable, 
 /// TODO: I will do some benchmarking and see if this can be improved, eg. by keeping a state which tracks which
 /// observers we still have to poll.
 //
-pub struct Pharos<Event> where Event: 'static + Clone + Send
+pub struct Pharos<Event>
 {
 	// Observers never get moved. Their index stays stable, so that when we free a slot,
 	// we can store that in `free_slots`.
@@ -38,7 +38,7 @@ pub struct Pharos<Event> where Event: 'static + Clone + Send
 }
 
 
-impl<Event> fmt::Debug for Pharos<Event> where Event: 'static + Clone + Send
+impl<Event> fmt::Debug for Pharos<Event>
 {
 	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
 	{
@@ -48,7 +48,7 @@ impl<Event> fmt::Debug for Pharos<Event> where Event: 'static + Clone + Send
 
 
 
-impl<Event> Pharos<Event> where Event: 'static + Clone + Send
+impl<Event> Pharos<Event>
 {
 	/// Create a new Pharos. May it's light guide you to safe harbor.
 	///
@@ -112,7 +112,7 @@ impl<Event> Pharos<Event> where Event: 'static + Clone + Send
 /// Creates a new pharos, using 10 as the initial capacity of the vector used to store
 /// observers. If this number does really not fit your use case, call [Pharos::new].
 //
-impl<Event> Default for Pharos<Event> where Event: 'static + Clone + Send
+impl<Event> Default for Pharos<Event>
 {
 	fn default() -> Self
 	{
@@ -122,7 +122,7 @@ impl<Event> Default for Pharos<Event> where Event: 'static + Clone + Send
 
 
 
-impl<Event> Observable<Event> for Pharos<Event> where Event: 'static + Clone + Send
+impl<Event> Observable<Event> for Pharos<Event> where Event: Send
 {
 	type Error = PharErr;
 
@@ -171,7 +171,7 @@ impl<Event> Observable<Event> for Pharos<Event> where Event: 'static + Clone + S
 
 // See the documentation on Channel for how poll functions work for the channels we use.
 //
-impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
+impl<Event> Sink<Event> for Pharos<Event> where Event: Clone
 {
 	type Error = PharErr;
 

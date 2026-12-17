@@ -73,7 +73,7 @@ use crate::{ Filter, Observe, ObserveLocal };
 /// }
 /// ```
 //
-pub trait Observable<Event> where Event: Clone + 'static + Send
+pub trait Observable<Event>
 {
 	/// The error type that is returned if observing is not possible.
 	///
@@ -99,7 +99,7 @@ pub trait Observable<Event> where Event: Clone + 'static + Send
 
 /// Like Observable, but the future returned is not `Send`, thus the observable type does not need to be `Send`.
 //
-pub trait ObservableLocal<Event> where Event: Clone + 'static + Send
+pub trait ObservableLocal<Event>
 {
 	/// The error type that is returned if observing is not possible.
 	///
@@ -157,7 +157,7 @@ pub enum Channel
 /// use pharos::*;
 ///
 /// // We choose event type usize for simplicity. You choose whatever type you want here,
-/// // see the bounds on the Event type parameter throughout this library.
+/// // as long as it's `Clone` (to send it) and `Send` (to observe it).
 /// //
 /// let mut pharos = Pharos::<usize>::default();
 ///
@@ -187,7 +187,7 @@ pub enum Channel
 //
 #[ derive( Debug ) ]
 //
-pub struct ObserveConfig<Event> where Event: Clone + 'static + Send
+pub struct ObserveConfig<Event>
 {
 	pub(crate) channel: Channel                 ,
 	pub(crate) filter : Option< Filter<Event> > ,
@@ -198,7 +198,7 @@ pub struct ObserveConfig<Event> where Event: Clone + 'static + Send
 /// - no filter
 /// - an unbounded channel
 //
-impl<Event> Default for ObserveConfig<Event> where Event: Clone + 'static + Send
+impl<Event> Default for ObserveConfig<Event>
 {
 	fn default() -> Self
 	{
@@ -208,7 +208,7 @@ impl<Event> Default for ObserveConfig<Event> where Event: Clone + 'static + Send
 
 
 
-impl<Event> ObserveConfig<Event> where Event: Clone + 'static + Send
+impl<Event> ObserveConfig<Event>
 {
 	/// Choose which channel implementation to use for your event stream.
 	//
@@ -254,7 +254,7 @@ impl<Event> ObserveConfig<Event> where Event: Clone + 'static + Send
 
 /// Create a [ObserveConfig] from a [Channel], getting default values for other options.
 //
-impl<Event> From<Channel> for ObserveConfig<Event> where Event: Clone + 'static + Send
+impl<Event> From<Channel> for ObserveConfig<Event>
 {
 	fn from( channel: Channel ) -> Self
 	{
@@ -265,7 +265,7 @@ impl<Event> From<Channel> for ObserveConfig<Event> where Event: Clone + 'static 
 
 /// Create a [ObserveConfig] from a [Filter], getting default values for other options.
 //
-impl<Event> From< Filter<Event> > for ObserveConfig<Event> where Event: Clone + 'static + Send
+impl<Event> From< Filter<Event> > for ObserveConfig<Event>
 {
 	fn from( filter: Filter<Event> ) -> Self
 	{

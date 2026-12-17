@@ -41,7 +41,7 @@ use crate::{ import::* };
 /// let filter = Filter::Pointer( predicate_function );
 /// ```
 //
-pub enum Filter<Event> where Event: Clone + 'static + Send
+pub enum Filter<Event>
 {
 	/// A function pointer to a predicate to filter events.
 	//
@@ -53,7 +53,7 @@ pub enum Filter<Event> where Event: Clone + 'static + Send
 }
 
 
-impl<Event> Filter<Event> where Event: Clone + 'static + Send
+impl<Event> Filter<Event>
 {
 	/// Invoke the predicate.
 	//
@@ -68,7 +68,7 @@ impl<Event> Filter<Event> where Event: Clone + 'static + Send
 }
 
 
-impl<Event> fmt::Debug for Filter<Event> where Event: Clone + 'static + Send
+impl<Event> fmt::Debug for Filter<Event>
 {
 	fn fmt( &self, f: &mut fmt::Formatter<'_> ) -> fmt::Result
 	{
