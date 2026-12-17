@@ -124,7 +124,10 @@ pub trait ObservableLocal<Event> where Event: Clone + 'static + Send
 
 
 /// Choose the type of channel that will be used for your event stream. Used in [ObserveConfig].
+///
+/// This enum might grow in the future, so matching on it requires a wildcard arm.
 //
+#[ non_exhaustive ]
 #[ derive( Debug, Copy, Clone, Default, PartialEq, Eq, PartialOrd, Ord ) ]
 //
 pub enum Channel
@@ -141,10 +144,6 @@ pub enum Channel
 	//
 	#[ default ]
 	Unbounded,
-
-	/// This enum might grow in the future, thanks to this that won't be a breaking change.
-	//
-	__NonExhaustive__,
 }
 
 

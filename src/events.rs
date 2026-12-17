@@ -35,8 +35,6 @@ impl<Event> Events<Event> where Event: Clone + 'static + Send
 
 				( Sender::Unbounded { tx, filter: config.filter }, Receiver::Unbounded { rx } )
 			}
-
-			_ => unreachable!()
 		};
 
 

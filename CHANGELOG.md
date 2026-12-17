@@ -9,6 +9,11 @@
 
   [0.6.0]: https://github.com/najamelan/pharos/compare/0.5.3...0.6.0
 
+### Changed
+
+  - BREAKING: `Channel` is now `#[non_exhaustive]` instead of having a `__NonExhaustive__` variant.
+    Passing that variant to `observe` panicked.
+
 ### Fixed
 
   - The slot of an observer that was found to be disconnected while sending was never reused, so with
