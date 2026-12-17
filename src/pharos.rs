@@ -196,7 +196,7 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 		//
 		for obs in self.get_mut().observers.iter_mut()
 		{
-			if let Some( ref mut o ) = obs
+			if let Some(o) = obs
 			{
 				let res = ready!( Pin::new(o).poll_ready(cx) );
 
@@ -281,7 +281,7 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 
 		for (i, opt) in this.observers.iter_mut().enumerate()
 		{
-			if let Some( ref mut obs ) = opt
+			if let Some(obs) = opt
 			{
 				match Pin::new(obs).poll_flush(cx)
 				{
@@ -325,7 +325,7 @@ impl<Event> Sink<Event> for Pharos<Event> where Event: Clone + 'static + Send
 
 		for (i, opt) in this.observers.iter_mut().enumerate()
 		{
-			if let Some( ref mut obs ) = opt
+			if let Some(obs) = opt
 			{
 				let res = ready!( Pin::new(obs).poll_close(cx) );
 

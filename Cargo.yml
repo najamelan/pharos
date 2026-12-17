@@ -27,7 +27,7 @@ package:
   version       : 0.5.3
   name          : pharos
   authors       : [ Naja Melan <najamelan@autistici.org> ]
-  edition       : '2021'
+  edition       : '2024'
   readme        : README.md
   license       : Unlicense
   repository    : https://github.com/najamelan/pharos
