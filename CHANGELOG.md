@@ -2,10 +2,20 @@
 
 ## [Unreleased]
 
-  [Unreleased]: https://github.com/najamelan/pharos/compare/0.5.3...dev
+  [Unreleased]: https://github.com/najamelan/pharos/compare/0.6.0...dev
 
 
-## [Unreleased]
+## [0.6.0] - 2026-12-17
+
+  [0.6.0]: https://github.com/najamelan/pharos/compare/0.5.3...0.6.0
+
+### Updated
+
+  - Rust edition 2024. This requires Rust 1.85.
+  - futures to the latest 0.3.
+
+
+## [0.5.3] - 2021-10-31
 
   [0.5.3]: https://github.com/najamelan/pharos/compare/0.5.2...0.5.3
 

@@ -60,14 +60,14 @@ With [cargo yaml](https://gitlab.com/storedbox/cargo-yaml):
 ```yaml
 dependencies:
 
-  pharos: ^0.5
+  pharos: ^0.6
 ```
 
 With raw Cargo.toml
 ```toml
 [dependencies]
 
-   pharos = "0.5"
+   pharos = "0.6"
 ```
 
 ### Upgrade
