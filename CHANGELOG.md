@@ -26,7 +26,8 @@
   - Formatting a `PharErr` of kind `ErrorKind::Closed` (eg. printing the error of a send after close)
     panicked with `unreachable!()`.
   - Documentation: links to an alpha of futures-preview, minimal rustc version, stale notes and TODOs,
-    the `ObserveConfig` example now awaits the futures, typos.
+    the `ObserveConfig` example now awaits the futures, typos. Document that filters run in the task
+    that sends, and what happens when they panic.
 
 ### Updated
 

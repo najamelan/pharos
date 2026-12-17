@@ -9,12 +9,17 @@ use crate::{ import::* };
 /// cases, hence there is a function pointer variant which does not require boxing. This should
 /// be preferred where possible.
 ///
+/// Filters run in the task that sends the event, once for every observer that has one. Keep them
+/// cheap, as a slow filter slows down sending to all observers. If a filter panics, the panic happens
+/// in the task that sends: that send is aborted, and the observers that come after this one
+/// won't get the event.
+///
 /// ```
 /// use pharos::*;
 ///
 /// let a = 5;
 ///
-/// // This closure captures the a variable from it's environment.
+/// // This closure captures the a variable from its environment.
 /// // We can still use it as a filter by boxing it with `closure`.
 /// //
 /// // Note: it depends on the circumstances, but often enough, we need to
