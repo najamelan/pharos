@@ -57,7 +57,15 @@ dev-dependencies:
   assert_matches    : ^1
   async-std         : { version: ^1  , features: [ attributes ] }
   async_executors   : { version: ^0.8, features: [ async_std  ] }
-  wasm-bindgen-test : ^0.3
+
+
+target:
+
+  'cfg(target_arch = "wasm32")':
+
+    dev-dependencies:
+
+      wasm-bindgen-test : ^0.3
 
 build-dependencies:
 
